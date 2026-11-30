@@ -37,6 +37,7 @@ window.__ModuleLoader__.load({
       review: '复盘',
     }
     const READY_LABEL = {
+      filings: '年报底稿',
       dataset: '五年数据',
       verdict: '买前结论',
       constitution: '策略宪法',
@@ -210,7 +211,7 @@ window.__ModuleLoader__.load({
       }),
       readyGrid: {
         display: 'grid',
-        gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
         gap: 6,
         marginTop: 12,
       },
@@ -454,6 +455,7 @@ window.__ModuleLoader__.load({
     function ReadinessRow({ readiness, onJump }) {
       if (!readiness) return null
       const cells = [
+        { key: 'filings', ok: readiness.filings },
         { key: 'dataset', ok: readiness.dataset },
         { key: 'verdict', ok: readiness.verdict },
         { key: 'constitution', ok: readiness.constitution },
@@ -501,7 +503,7 @@ window.__ModuleLoader__.load({
         }),
         filtered.length === 0
           ? h('div', { key: 'empty', style: css.empty },
-            '还没有档案。在下方开始调研，agent 会从五年数据写起。')
+            '还没有档案。在下方开始调研，agent 会从年报底稿（filings）写起。')
           : filtered.map((r) => h('div', {
             key: r.symbol,
             role: 'button',
@@ -600,8 +602,8 @@ window.__ModuleLoader__.load({
         const sym = symbol.trim().toUpperCase()
         const who = sym ? sym + (name.trim() ? '（' + name.trim() + '）' : '') : '一只股票'
         const prompt = sym
-          ? '调研 ' + who + '。先 stock_os init（若尚无档案），再 stock_next 看下一步；从 stock_data 写入近五年财报并用 check 确认通过，再用 stock_notes / stock_charts，最后按 research 手册写 stock_os verdict。数据不齐就不要写结论。'
-          : '我想开始调研一只股票：先问我代码、公司名、账户资金规模和关注点，然后 stock_status / stock_next，从 stock_data 收集近五年财报数据开始。'
+          ? '调研 ' + who + '。先 stock_os init（若尚无档案），再 stock_next 看下一步；先 stock_filings prepare 凑齐近五年年报 TXT，再从 TXT 写入 stock_data 并用 check 确认，再用 stock_notes / stock_charts，最后按 research 手册写 stock_os verdict。底稿或数据不齐就不要写结论。'
+          : '我想开始调研一只股票：先问我代码、公司名、账户资金规模和关注点，然后 stock_status / stock_next，从 stock_filings prepare 收集近五年年报底稿开始。'
         setError('')
         try {
           const nav = workspaceNav(ctx)
@@ -742,6 +744,7 @@ window.__ModuleLoader__.load({
 
       function jumpReady(key) {
         const map = {
+          filings: 'research',
           dataset: 'research',
           verdict: 'research',
           constitution: 'plan',
@@ -1448,7 +1451,7 @@ window.__ModuleLoader__.load({
                 researchOpen
                   ? h(StartResearch, { key: 'form', ctx })
                   : h('div', { key: 'hint', style: { ...css.muted, marginTop: 4 } },
-                    '填代码后开新对话，从五年数据开始。'),
+                    '填代码后开新对话，从年报底稿准备开始。'),
               ]),
             ]),
             h('div', { key: 'right' }, h(DetailPanel, {
@@ -1535,7 +1538,7 @@ window.__ModuleLoader__.load({
               ? ('复制时会自动把 {{symbol}} 换成 ' + symbol + '。')
               : ('尚未选中档案，复制仍带占位符。' + (hint ? ' ' + hint : ''))),
           h('div', { key: 'n', style: { ...css.muted, marginTop: 6 } },
-            '规则：stock_data check 通过前不写 verdict；没有宪法不建仓；先 stock_next 再动手。'),
+            '规则：年报底稿（stock_filings）与 stock_data check 通过前不写 verdict；没有宪法不建仓；先 stock_next 再动手。'),
         ]),
         stages.map((s) => h('section', { key: s.stage, style: { ...css.card, marginBottom: 10 } }, [
           h('div', {

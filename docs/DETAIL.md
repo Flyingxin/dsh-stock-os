@@ -2,7 +2,7 @@
 
 把"靠感觉买卖"换成"有规则、有记录、可复盘"。插件不预测涨跌，也不下单；它只保证三件事：**动手前规则已经写好、每个动作留一条记录、规则不能被事后悄悄改掉。**
 
-## 编排入口 + 六个执行工具 + 一个侧栏页
+## 编排入口 + 执行工具 + 一个侧栏页
 
 | 能力 | 作用 |
 |---|---|
@@ -10,6 +10,7 @@
 | `stock_next` | **导航（只读）**：给定代码，返回唯一主路径——手册、`suggestedCalls`、面板可塞进对话的 `chatPrompt` |
 | `stock_playbook` | 读某一阶段的操作手册：`conductor`（总纲）、`research`（买前调研）、`plan`（策略宪法）、`entry`（建仓）、`add`（加仓）、`hold`（持有）、`reduce`（减仓）、`exit`（清仓）、`review`（复盘） |
 | `stock_os` | 读写股票档案与流水：`init / get / list / verdict / constitution / plan / stage / trade / journal / guards / delete / report` |
+| `stock_filings` | 近五年年报底稿：`check` / `fetch`（A巨潮 / H披露易 / 美SEC）/ `convert` / `prepare` / `read`。分析的第一道硬门槛 |
 | `stock_data` | 近五年财报数据集：`set` / `check` / `get`。`verdict` 的前置门槛，检查项会指到报表具体行 |
 | `stock_notes` | 132 节财报笔记：`search`（节号+原句）/ `toc` / `emit`（带调研水印的单文件 HTML） |
 | `stock_charts` | 数据集 → 图表概览 HTML（ECharts），只画有数据的图，缺字段自动省略 |
@@ -24,6 +25,7 @@
 stock_os action=init symbol=600519.SH name=贵州茅台 capital=200000
 stock_next symbol=600519.SH          # 看主路径与建议调用
 stock_playbook stage=research        # 按返回的 playbook 读手册
+stock_filings action=prepare …
 stock_data action=set / check …
 stock_os action=verdict …
 stock_next symbol=600519.SH          # 再问一次：该立宪法了吗？
@@ -46,7 +48,8 @@ stock_next symbol=AAPL.US
 - 亏损价加仓 → 默认拦截，必须带 `force` 与 `overrideReason`，并原样写进流水。
 - 超出仓位上限 / 单笔上限 → 拒绝。
 - `stage` 只能沿状态机走（`idea → research → plan → open → hold → closed`）。
-- 近五年数据集没通过 `check` → `verdict` 拒绝写入（唯一例外是 `na`：数据确实拿不到时，允许写下"无法判断"）。
+- 近五年年报底稿（`stock_filings`）未齐 → 禁止开始财务分析；`verdict`（非 `na`）拒绝写入。自动下载失败时提示人工投放 `filings/<代码>/pdf/YYYY_公司_年报.pdf`。
+- 近五年数据集没通过 `check` → `verdict` 拒绝写入（唯一例外是 `na`：数据确实拿不到时，允许写下"无法判断"）。底稿缺失不可用 `force` 绕过。
 
 ## 数据位置
 
@@ -54,11 +57,12 @@ stock_next symbol=AAPL.US
 
 - `SYMBOL.json`：每只股票的档案（结论、宪法、仓位、回撤预案）
 - `journal.jsonl`：只追加的流水，一行一个 JSON
+- `filings/SYMBOL/{pdf,txt}/`：年报原文与 TXT；`manifest.json` 记录窗口与状态
 - `data/SYMBOL.json`：近五年财报数据集（`stock_data` 写入）
 - `reports/`：生成的图表概览与结论报告 HTML
 - `_deleted/`：被删档案的归档（文件名带时间戳）
 
-都是纯文本，可以直接读、diff、备份。改 `config.dataDir` 可换目录。
+都是纯文本（PDF 除外），可以直接读、diff、备份。改 `config.dataDir` 可换目录。
 
 ## 每个阶段用什么提示词
 
@@ -67,5 +71,5 @@ stock_next symbol=AAPL.US
 ## 边界
 
 - 不连接券商，不自动下单，不给"今天买什么"的建议。
-- 不包含行情与财报数据源：调研数据由会话内的检索、上传的报表与已有笔记提供。
+- 行情仍不接入；年报原文可自动下载：A 股巨潮、H 股披露易、美股 SEC EDGAR（10-K/20-F HTML）。失败时人工投放完整报告到 `filings/`。结构化科目仍由会话从 TXT 摘入 `stock_data`。
 - 定时任务只做提醒与检查（见 `hold` 手册），不会替你交易。

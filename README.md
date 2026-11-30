@@ -14,6 +14,7 @@
 | `stock_next` | **导航（只读）**：唯一主路径——该读哪本手册、建议调用序列、`chatPrompt`（面板与 Agent 共用） |
 | `stock_os` | 读写一只股票的档案：初始化、写结论、立宪法、定回撤预案、记交易、风控告警、追加流水、列档案、删档案、出报告 |
 | `stock_playbook` | 按阶段取出手册：`conductor` / `research` / `plan` / `entry` / `add` / `hold` / `reduce` / `exit` / `review` |
+| `stock_filings` | 近五年年报底稿：`check` / `fetch`（A巨潮 / H披露易 / 美SEC）/ `convert` / `prepare` / `read`；PDF·HTML→TXT 后才允许分析 |
 | `stock_data` | 近五年财报数据集：`set` 写入、`check` 看还缺什么（会告诉你每个科目去报表哪一行拿）、`get` 取回 |
 | `stock_notes` | 8 章 132 节财报笔记当检索器：`search` 定位到具体节号与原句、`toc` 看目录、`emit` 生成带调研水印的 HTML |
 | `stock_charts` | 用数据集直接出图表概览 HTML：收入/利润/现金流/应收/存货/杠杆/ROE/PE/PB/股东回报/季度，只画有数据的图 |
@@ -25,11 +26,11 @@
 调研有先后顺序，而且是硬性的：
 
 ```
-stock_next ──▶ stock_data（近五年，check 通过）──▶ stock_notes（找依据）──▶ stock_charts（出图，可选）
-        ──▶ stock_os verdict ──▶ stock_report（结论报告）
+stock_next ──▶ stock_filings prepare（近五年年报 TXT）──▶ stock_data（从 TXT 摘数，check 通过）
+        ──▶ stock_notes（找依据）──▶ stock_charts（出图，可选）──▶ stock_os verdict（自动出结论报告 HTML）
 ```
 
-没有通过检查的数据集，`verdict` 会被拒绝写入；确实拿不到数据时，唯一允许的结论是 `na`，并要写清缺什么、去哪拿。没有 `verdict`，`stock_report` 也不会出报告。
+年报底稿或数据集任一未齐，`verdict`（非 `na`）会被拒绝；底稿自动收集失败时**停止分析**，提示把文字型完整年报放到 `filings/<代码>/pdf/`（命名 `YYYY_公司_年报.pdf`）。确实拿不到时，唯一允许的结论是 `na`。写入 `verdict` 后会自动生成 `reports/<代码>-report.html`（A/H/美相同），不必再单独调 `stock_report`。
 
 阶段是一条状态机，不是任务清单：
 
@@ -67,11 +68,11 @@ github:Flyingxin/dsh-stock-os
 git clone https://github.com/Flyingxin/dsh-stock-os.git
 ```
 
-然后把**克隆下来的目录**作为安装目标装进 profile。装好后改代码不会自动生效，需要在插件列表里关一次再开一次，让 DSH 重新加载。
+然后把**克隆下来的目录**作为安装目标装进 profile。本地改代码前在仓库根目录执行一次 `npm install`（年报 PDF 转 TXT 依赖 `pdfjs-dist`）。装好后改代码不会自动生效，需要在插件列表里关一次再开一次，让 DSH 重新加载。
 
 ### 装完检查
 
-- 工具列表里出现 `stock_status`、`stock_next`、`stock_os`、`stock_playbook`、`stock_data`、`stock_notes`、`stock_charts`、`stock_report`；
+- 工具列表里出现 `stock_status`、`stock_next`、`stock_os`、`stock_playbook`、`stock_filings`、`stock_data`、`stock_notes`、`stock_charts`、`stock_report`；
 - 插件详情页能显示标题与图标（来自 `locale/` 与 `icon.svg`）；
 - 第一次调用 `stock_status`（不传 symbol）或 `stock_os` 加 `action: "list"`，返回"还没有档案"，并告诉你数据目录在哪里。
 
@@ -85,6 +86,7 @@ git clone https://github.com/Flyingxin/dsh-stock-os.git
 ~/.stock-os/
   600519.SH.json        一只股票一份档案（结论、宪法、预案、持仓、来源会话）
   journal.jsonl         只追加的流水，一行一个动作
+  filings/600519.SH/    年报底稿：pdf/YYYY_公司_年报.pdf + txt/同名.txt + manifest.json
   data/600519.SH.json   近五年财报数据集（stock_data 写入）
   reports/              生成的图表概览与结论报告 HTML
   _deleted/             被删档案的归档（文件名带时间戳）
@@ -115,14 +117,16 @@ git clone https://github.com/Flyingxin/dsh-stock-os.git
 stock_next symbol=600519.SH
 ```
 
-（没有档案时先 `stock_os init`，或让 agent 从 `stock_status` 列表现状。）`stock_next` 会给出当前阶段、就绪度缺口，以及建议调用序列。典型调研路径仍是**把近五年财报数据摊开**：
+（没有档案时先 `stock_os init`，或让 agent 从 `stock_status` 列表现状。）`stock_next` 会给出当前阶段、就绪度缺口，以及建议调用序列。典型调研路径是**先齐五年年报 TXT，再摊开结构化数据**：
 
 ```
+stock_filings action=prepare symbol=600519.SH
+stock_filings action=read symbol=600519.SH year=2024 query=营业收入
 stock_data action=set symbol=600519.SH dataset={ years:[...], series:{ revenue:[...], netProfit:[...], opCash:[...], ... } }
 stock_data action=check symbol=600519.SH
 ```
 
-`check` 会逐项告诉你缺什么、去报表哪一行拿。数据完整之后，agent 会按 `research` 手册做九项核查（行业、生意、护城河、财务底稿、估值、内部人……），中途用 `stock_notes` 检索依据、用 `stock_charts` 出图，最后把结论写成 `verdict`：`pass` / `watch` / `fail` / `suspect` / `na`。只有 `pass` 和 `watch` 才允许往下走。
+`stock_data check` 会逐项告诉你缺什么、去报表哪一行拿。数据完整之后，agent 会按 `research` 手册做九项核查，中途用 `stock_notes` 检索依据、用 `stock_charts` 出图，最后把结论写成 `verdict`：`pass` / `watch` / `fail` / `suspect` / `na`。只有 `pass` 和 `watch` 才允许往下走。
 
 调研收尾时用 `stock_report` 出一份报告，把结论、12 项排雷检查、证据出处放在一页里：
 

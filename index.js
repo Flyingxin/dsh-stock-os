@@ -11,6 +11,7 @@
  *   <dataDir>/<symbol>.json    one dossier per company (verdict, constitution,
  *                              position, drawdown plan)
  *   <dataDir>/journal.jsonl    append-only action log, one JSON object per line
+ *   <dataDir>/filings/<symbol>/{pdf,txt}/  annual-report manuscripts
  */
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
@@ -18,6 +19,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { registerApi } from './lib/api.js'
 import { checkDataset, readDataset, writeDataset, SERIES_LABEL } from './lib/dataset.js'
+import {
+  checkFilings,
+  convertFilings,
+  fetchFilings,
+  prepareFilings,
+  readFilingText,
+} from './lib/filings.js'
 import {
   buildNext,
   buildStatus,
@@ -76,6 +84,13 @@ const dossierPath = (dir, symbol) => path.join(dir, symbol + '.json')
 const journalPath = dir => path.join(dir, 'journal.jsonl')
 const reportsDir = dir => path.join(dir, 'reports')
 const NOTES_HTML = () => path.join(HERE, 'lab', 'fin-notes.html')
+
+/** Hard gate: no five-year annual-report TXT manuscripts → no analysis. */
+async function requireFilings(dir, symbol, { name = null } = {}) {
+  const report = await checkFilings(dir, symbol, { name })
+  if (report.ok) return report
+  throw new Error(report.message || `近五年年报底稿未就绪。先 stock_filings action=prepare symbol=${symbol}`)
+}
 
 /** The research gate: no five-year dataset, no verdict. */
 async function requireDataset(dir, symbol, { force = false, why = '' } = {}) {
@@ -302,17 +317,40 @@ async function datasetReportFor(dir, symbol) {
 export async function resolveGuidance(dir, symbol, { price, mode = 'next' } = {}) {
   const dossier = await loadDossier(dir, normalizeSymbol(symbol))
   const report = await datasetReportFor(dir, dossier.symbol)
+  const filingsReport = await checkFilings(dir, dossier.symbol, { name: dossier.name })
   const hasReview = await hasReviewInJournal(dir, dossier.symbol)
-  const opts = { hasReview, price: price == null || price === '' ? undefined : Number(price) }
+  const opts = {
+    hasReview,
+    filingsReport,
+    price: price == null || price === '' ? undefined : Number(price),
+  }
   if (mode === 'status') {
     return {
       ok: true,
       ...buildStatus(dossier, report, opts),
+      filings: {
+        ok: filingsReport.ok,
+        years: filingsReport.years,
+        missingSource: filingsReport.missingSource,
+        needConvert: filingsReport.needConvert,
+        pdfDir: filingsReport.pdfDir,
+      },
       dossier: summarise(dossier),
     }
   }
   const bundle = buildNext(dossier, report, opts)
-  return { ok: true, ...bundle, dossier: summarise(dossier) }
+  return {
+    ok: true,
+    ...bundle,
+    filings: {
+      ok: filingsReport.ok,
+      years: filingsReport.years,
+      missingSource: filingsReport.missingSource,
+      needConvert: filingsReport.needConvert,
+      pdfDir: filingsReport.pdfDir,
+    },
+    dossier: summarise(dossier),
+  }
 }
 
 async function handle(action, args, dir, meta = {}) {
@@ -349,8 +387,9 @@ async function handle(action, args, dir, meta = {}) {
         await writeJson(dossierPath(dir, dossier.symbol), dossier)
       }
       const report = await datasetReportFor(dir, dossier.symbol)
+      const filingsReport = await checkFilings(dir, dossier.symbol, { name: dossier.name })
       const hasReview = await hasReviewInJournal(dir, dossier.symbol)
-      const guidance = buildNext(dossier, report, { hasReview })
+      const guidance = buildNext(dossier, report, { hasReview, filingsReport })
       return {
         ok: true,
         dossier: summarise(dossier),
@@ -380,9 +419,11 @@ async function handle(action, args, dir, meta = {}) {
     case 'verdict': {
       const dossier = await loadDossier(dir, normalizeSymbol(args.symbol))
       if (!VERDICTS.includes(args.status)) throw new Error(`结论只能是 ${VERDICTS.join(' / ')}`)
-      // `na` is the honest answer when the data cannot be collected, so it is
-      // the one verdict that is allowed to exist without a complete dataset.
+      // Filings + dataset are both required for any real conclusion.
+      // `na` is the honest answer when manuscripts/data cannot be collected —
+      // and the only verdict allowed without complete filings/dataset.
       if (args.status !== 'na') {
+        await requireFilings(dir, dossier.symbol, { name: dossier.name })
         await requireDataset(dir, dossier.symbol, { force: args.force, why: args.overrideReason })
       } else {
         await appendJournal(dir, { ts: now(), symbol: dossier.symbol, action: 'verdict-na', reason: args.summary || '数据不足，不出结论' })
@@ -401,7 +442,31 @@ async function handle(action, args, dir, meta = {}) {
       dossier.updatedAt = now()
       await saveDossier(dir, dossier, meta)
       await appendJournal(dir, { ts: now(), symbol: dossier.symbol, action: 'verdict', stage: dossier.stage, status: args.status, reason: args.summary || '' })
-      return { ok: true, dossier: summarise(dossier), verdict: dossier.verdict }
+
+      // Always emit the conclusion HTML after a written verdict (A/H/US alike),
+      // so agents cannot stop at charts/verdict and leave reports/ empty.
+      let report = null
+      try {
+        report = await handleReport(dir, {
+          action: 'emit',
+          symbol: dossier.symbol,
+          force: args.status === 'na' || Boolean(args.force),
+        })
+      } catch (error) {
+        report = {
+          ok: false,
+          message: `结论已写入，但自动生成报告失败：${error.message}。可手动 stock_report action=emit symbol=${dossier.symbol}`,
+        }
+      }
+      return {
+        ok: true,
+        dossier: summarise(dossier),
+        verdict: dossier.verdict,
+        report,
+        message: report && report.ok
+          ? `结论 ${args.status} 已写入，结论报告：${report.path || report.url}`
+          : `结论 ${args.status} 已写入` + (report && report.message ? `；${report.message}` : ''),
+      }
     }
     case 'constitution': {
       const dossier = await loadDossier(dir, normalizeSymbol(args.symbol))
@@ -446,8 +511,9 @@ async function handle(action, args, dir, meta = {}) {
       await saveDossier(dir, dossier, meta)
       await appendJournal(dir, { ts: now(), symbol: dossier.symbol, action: 'stage', from, to, reason: args.reason || '' })
       const report = await datasetReportFor(dir, dossier.symbol)
+      const filingsReport = await checkFilings(dir, dossier.symbol, { name: dossier.name })
       const hasReview = await hasReviewInJournal(dir, dossier.symbol)
-      const guidance = buildNext(dossier, report, { hasReview })
+      const guidance = buildNext(dossier, report, { hasReview, filingsReport })
       return {
         ok: true,
         from,
@@ -581,7 +647,11 @@ async function handleData(dir, args) {
     if (!symbol) throw new Error('缺少 symbol')
     const dataset = await readDataset(dir, symbol)
     if (!dataset) {
-      return { ok: false, found: false, message: `${symbol} 还没有数据集：先用 stock_data action=set 写入近五年财报数据` }
+      return {
+        ok: false,
+        found: false,
+        message: `${symbol} 还没有数据集：先 stock_filings prepare 齐五年年报 TXT，再 stock_data action=set 写入科目`,
+      }
     }
     const report = checkDataset(dataset)
     return jsonSafe({
@@ -711,8 +781,9 @@ async function handleReport(dir, args) {
     throw new Error(`数据不完整，先补齐再出报告：${datasetReport.problems.join('；')}（查缺用 stock_data action=check）`)
   }
   const checks = computeChecks(dataset)
+  const filingsReport = await checkFilings(dir, symbol, { name: dossier.name })
   const hasReview = await hasReviewInJournal(dir, symbol)
-  const guidance = buildNext(dossier, datasetReport, { hasReview })
+  const guidance = buildNext(dossier, datasetReport, { hasReview, filingsReport })
   const html = buildReportHtml({
     dossier,
     dataset,
@@ -756,12 +827,119 @@ async function handleReport(dir, args) {
   }
 }
 
+async function handleFilings(dir, args) {
+  const action = args.action || 'check'
+  const symbol = args.symbol ? normalizeSymbol(args.symbol) : null
+  if (!symbol) throw new Error('缺少 symbol')
+  const name = args.name || null
+
+  if (action === 'check') {
+    const report = await checkFilings(dir, symbol, {
+      name,
+      latestYear: args.latestYear != null ? Number(args.latestYear) : undefined,
+    })
+    return jsonSafe({
+      ok: report.ok,
+      ready: report.ok,
+      ...report,
+      blockAnalysis: !report.ok,
+    })
+  }
+  if (action === 'fetch') {
+    const result = await fetchFilings(dir, symbol, { name })
+    return jsonSafe({ ...result, ready: Boolean(result.check && result.check.ok), blockAnalysis: !result.ok })
+  }
+  if (action === 'convert') {
+    const result = await convertFilings(dir, symbol, { name })
+    return jsonSafe({ ...result, ready: result.ok, blockAnalysis: !result.ok })
+  }
+  if (action === 'prepare') {
+    const result = await prepareFilings(dir, symbol, { name })
+    if (result.ok) {
+      await appendJournal(dir, {
+        ts: now(),
+        symbol,
+        action: 'filings-ready',
+        reason: result.message || '近五年年报底稿就绪',
+      }).catch(() => {})
+    }
+    return jsonSafe(result)
+  }
+  if (action === 'read') {
+    const result = await readFilingText(dir, symbol, {
+      year: args.year,
+      offset: args.offset,
+      maxChars: args.maxChars,
+      query: args.query,
+    })
+    return jsonSafe(result)
+  }
+  throw new Error('stock_filings 的 action 只能是 check / fetch / convert / prepare / read')
+}
+
 function registerResearchTools(ctx, dir) {
+  ctx.tools.register({
+    name: 'stock_filings',
+    description:
+      '近五年年报底稿：检查本地 PDF/TXT；自动下载 A 股（巨潮）/ H 股（披露易）/ 美股（SEC 10-K HTML）；转 TXT；按年/关键词阅读。'
+      + ' 买前调研第一步：prepare 凑齐五年 TXT 后才允许财务分析；失败则停止并提示人工投放路径。'
+      + ' 命名：YYYY_公司_年报.pdf|.html，目录 filings/<代码>/pdf/。',
+    parameters: {
+      action: {
+        type: 'string',
+        required: true,
+        enum: ['check', 'fetch', 'convert', 'prepare', 'read'],
+        description: 'check=本地盘点；fetch=自动下载（A/H/美）；convert=PDF/HTML→TXT；prepare=check+fetch+convert；read=读某年 TXT 片段',
+      },
+      symbol: { type: 'string', required: true, description: '股票代码，如 600519.SH' },
+      name: { type: 'string', description: '公司简称（文件名用）；可省略' },
+      year: { type: 'number', description: 'read：财年，如 2024' },
+      query: { type: 'string', description: 'read：在 TXT 中定位关键词，返回上下文片段' },
+      offset: { type: 'number', description: 'read：字符偏移，默认 0' },
+      maxChars: { type: 'number', description: 'read：最多返回字数，默认 24000' },
+      latestYear: { type: 'number', description: 'check：手动指定窗口最末财年（默认按 4/30 披露截止推断）' },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: true,
+        required: ['ok'],
+        properties: {
+          ok: { type: 'boolean' },
+          ready: { type: 'boolean' },
+          message: { type: 'string' },
+          blockAnalysis: { type: 'boolean' },
+          years: { type: 'array', items: { type: 'number' } },
+          text: { type: 'string' },
+        },
+      },
+      render: (_a, v) => {
+        const lines = [v.message || (v.ok ? 'ok' : '未就绪')]
+        if (v.years && v.years.length) lines.push(`窗口：${v.years[0]}–${v.years[v.years.length - 1]}`)
+        if (v.missingSource && v.missingSource.length) lines.push(`缺原文：${v.missingSource.join('、')}`)
+        if (v.needConvert && v.needConvert.length) lines.push(`待转TXT：${v.needConvert.join('、')}`)
+        if (v.check) {
+          if (v.check.missingSource && v.check.missingSource.length) {
+            lines.push(`缺原文：${v.check.missingSource.join('、')}`)
+          }
+          if (v.check.needConvert && v.check.needConvert.length) {
+            lines.push(`待转TXT：${v.check.needConvert.join('、')}`)
+          }
+        }
+        if (v.pdfDir) lines.push(`PDF 目录：${v.pdfDir}`)
+        if (v.blockAnalysis) lines.push('⛔ 禁止开始财务分析，直至底稿齐套')
+        if (v.text && v.year) lines.push(`—— ${v.year} 年报片段（${(v.text || '').length} 字）——`)
+        return [{ type: 'text', text: lines.join('\n') }]
+      },
+    },
+    execute: args => handleFilings(dir, args).then(jsonSafe),
+  })
+
   ctx.tools.register({
     name: 'stock_data',
     description:
-      '近五年财报数据集：写前把利润表/资产负债表/现金流量表的关键科目按年份填进来，读前用 check 看还缺什么。'
-      + ' stock_os 的 verdict 会检查它——没有五年数据就写不了结论。',
+      '近五年财报数据集：在年报 TXT 底稿就绪后，把利润表/资产负债表/现金流量表关键科目按年份填进来；'
+      + ' 读前用 check 看还缺什么。前置：stock_filings prepare。verdict 会检查数据集——没有五年数据就写不了结论。',
     parameters: {
       action: { type: 'string', required: true, enum: ['set', 'get', 'check'], description: 'set=写入/覆盖，get=取回，check=完整性检查' },
       symbol: { type: 'string', required: true, description: '股票代码，如 600519.SH / AAPL.US / TSLA' },
@@ -934,6 +1112,7 @@ function renderGuidanceStatus(value) {
     if (!value.rows.length) lines.push('还没有档案。用 stock_os action=init 建立第一份。')
     for (const r of value.rows) {
       const flags = [
+        r.filings ? '底稿✓' : '底稿✗',
         r.dataset ? '数据✓' : '数据✗',
         r.verdict || '未出结论',
         r.reviewOverdue ? '复盘逾期' : null,
@@ -949,7 +1128,8 @@ function renderGuidanceStatus(value) {
   )
   const ready = value.readiness || {}
   lines.push(
-    `就绪：数据${ready.dataset ? '✓' : '✗'} 结论${ready.verdict ? '✓(' + ready.verdictStatus + ')' : '✗'} `
+    `就绪：底稿${ready.filings ? '✓' : '✗'} 数据${ready.dataset ? '✓' : '✗'} `
+    + `结论${ready.verdict ? '✓(' + ready.verdictStatus + ')' : '✗'} `
     + `宪法${ready.constitution ? '✓' : '✗'} 回撤${ready.drawdownPlan ? '✓' : '✗'}`
     + (ready.reviewOverdue ? ' 复盘逾期!' : ''),
   )
@@ -1023,7 +1203,8 @@ function registerOrchestrationTools(ctx, dir) {
           const d = await readJson(path.join(dir, f), undefined)
           if (!d || !d.symbol) continue
           const report = await datasetReportFor(dir, d.symbol)
-          rows.push(summariseStatusRow(d, report))
+          const filingsReport = await checkFilings(dir, d.symbol, { name: d.name })
+          rows.push(summariseStatusRow(d, report, { filingsReport }))
         }
         rows.sort((a, b) => String(a.updatedAt || '').localeCompare(String(b.updatedAt || '')))
         return jsonSafe({
@@ -1203,9 +1384,10 @@ export function apply(ctx, config = {}) {
       name: 'tool:stock-os',
       order: 900,
       text: '涉及个股买卖、持仓管理、交易记录时：先 stock_status（或已知代码则 stock_next）看阶段与就绪度，'
-        + '再按返回的 playbook / suggestedCalls 执行；写操作仍用 stock_os / stock_data / stock_notes / stock_charts / stock_report。'
-        + ' 买前调研硬顺序：stock_data check 通过 → stock_notes → stock_charts（可选）→ stock_os verdict → stock_report。'
-        + ' stock_report 只在有 verdict 时可用；"无法判断"就写无法判断，不要用行业均值或上年外推。'
+        + '再按返回的 playbook / suggestedCalls 执行；写操作仍用 stock_os / stock_filings / stock_data / stock_notes / stock_charts / stock_report。'
+        + ' 买前调研硬顺序：stock_filings prepare（近五年年报 TXT；A/H/美自动下载）→ 从 TXT 填 stock_data 且 check 通过 → stock_notes → stock_charts（可选）→ stock_os verdict（写入后自动生成结论报告 HTML）。'
+        + ' 年报底稿凑不齐则停止分析，告知用户把文字型完整年报放到 filings/<代码>/pdf/ 并命名 YYYY_公司_年报.pdf（或 .html），再 prepare；不得跳过。'
+        + ' "无法判断"就写无法判断，不要用行业均值或上年外推。'
         + ' 本工具不预测涨跌；任何买卖判断都要落到规则条文与流水上。',
     })
   } catch {

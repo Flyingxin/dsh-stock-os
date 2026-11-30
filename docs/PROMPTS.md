@@ -10,13 +10,13 @@
 ### 从零调研一只票
 
 ```text
-调研 {{symbol}}{{namePart}}。先 stock_data 把近五年营收/净利润/经营现金流等科目按年份写进去，用 action=check 确认通过；再 stock_notes 检索判断依据、stock_charts 出图看趋势；然后按 stock_playbook stage=research 的清单给结论，用 stock_os verdict 写入（写清异常、硬排除、数据截止日）。
+调研 {{symbol}}{{namePart}}。先 stock_filings action=prepare 凑齐近五年年报 TXT（失败则按提示人工投放 PDF 后再 prepare）；再用 stock_filings read 从 TXT 摘科目写入 stock_data，用 check 确认通过；再 stock_notes 检索依据、stock_charts 出图；然后按 stock_playbook stage=research 给结论，用 stock_os verdict 写入（会自动生成结论报告 HTML）。底稿不齐禁止分析。
 ```
 
 ### 只补数据
 
 ```text
-{{symbol}} 的五年数据集还不完整：先 stock_data action=check 看缺什么，缺的科目去年报里找，补完写回 stock_data。不要在没有通过 check 前写 verdict。
+{{symbol}} 先确认 stock_filings check 底稿齐套；再 stock_data action=check 看缺什么，缺的科目用 stock_filings read 从对应年报 TXT 里找，补完写回 stock_data。不要在没有通过 check 前写 verdict。
 ```
 
 ### 看结论报告
@@ -127,6 +127,6 @@
 
 ## 三条硬规则
 
-1. 数据没通过 `stock_data action=check` 之前，不要写 `verdict`（唯一例外是 `na`：拿不到数据本身就是结论）。
+1. 近五年年报底稿（`stock_filings`）与 `stock_data action=check` 都通过之前，不要写 `verdict`（唯一例外是 `na`：拿不到底稿/数据本身就是结论）。底稿自动收集失败时停止分析，让用户把文字型完整年报放到 `filings/<代码>/pdf/`。
 2. 没有策略宪法，`trade open` 会被拒绝；宪法里的每一条都要能被触发、能被验证。
 3. 每次动作都要留流水（`journal` / `trade` 的 reason 写"为什么"，不写"做了什么"）。

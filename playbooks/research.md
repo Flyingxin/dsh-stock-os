@@ -4,18 +4,29 @@
 
 ## ⓪ 数据准入（硬门槛，不做完不许出结论）
 
-`stock_os verdict` 会检查这一步：没有通过检查的近五年财报数据，结论写不进去。
+两道门：**年报底稿（TXT）→ 结构化五年数据**。缺任一门，`verdict`（非 `na`）写不进去；底稿凑不齐时**禁止开始财务分析**。
 
-1. **收集近五年年报与最新季报的关键科目**，写进 `stock_data action=set`：
-   - 市场：A/H 用 `600519.SH` / `00700.HK`；美股用 `AAPL` / `AAPL.US` / `TSLA.NASDAQ`（裸代码会归一成 `*.US`）。
-   - 货币单位写进 `unit`：A 股常用 `亿元`，美股常用 `百万美元` / `十亿美元`，前后保持一致即可。
-   - 必填三条主干：`revenue` 营业收入、`netProfit` 归母净利润（美股对应 net income attributable to common）、`opCash` 经营活动现金流净额（**五年都不能有空值**）。A/H 去年报；美股去 10-K / 10-Q / annual report。
-   - 再补至少 3 项：`grossMargin` 毛利率、`receivables` 应收、`inventory` 存货、`cash` 货币资金、`debt` 有息负债、`totalAssets` 总资产、`equity` 归母净资产、`roe`、`pe`、`pb`、`dividend`、`capex`、`equityRaise`。
-   - 每个数组长度必须等于 `years`，某年真拿不到就写 `null`（图上会留缺口，不会编数）。
-2. `stock_data action=check` 复查，直到返回"数据完整"。差什么，它会告诉你科目名和**去报表哪一行拿**（提示按 A 股科目口径；美股自行对应到同名 IFRS/US-GAAP 行）。
-3. 数据不完整时只有两条路：补齐，或 `verdict` 时显式 `force: true` + `overrideReason`（会留痕，复盘时要解释）。
+### 0.1 年报底稿（`stock_filings`）
 
-顺序固定的原因：先有数，才有图；先有图，才有判断；先有判断，才写规则。反过来做的，都是在给自己找理由。
+1. `stock_filings action=prepare symbol=<代码>`：盘点本地 → 自动下载文字型**完整年度报告**（A 股巨潮 / H 股披露易 / 美股 SEC 10-K）→ PDF/HTML 转 TXT。
+2. 目录：`<dataDir>/filings/<代码>/pdf/` 与 `txt/`；命名：`YYYY_公司_年报.pdf`（及同名 `.txt`）。
+3. 「近五年」按披露日历：若最近财年尚未披露，窗口**整段前移一年**（不空等）。
+4. 只要**完整报告**（不要摘要/英文版/扫描件）；格式以 PDF 为主，本地也可放 HTML。
+5. **自动收集失败**：停止分析，告知用户自行下载文字型完整年报到上述 `pdf/` 目录并命名好，再执行 `prepare`。不得跳过底稿直接编数或写结论。
+6. 读底稿用 `stock_filings action=read year=YYYY query=科目名`（分段取，勿一次塞五年全文）。
+
+### 0.2 结构化数据集（`stock_data`）
+
+1. **从 TXT 摘录近五年（与最新季报）关键科目**，写进 `stock_data action=set`：
+    - 市场：A/H 用 `600519.SH` / `00700.HK`；美股用 `AAPL` / `AAPL.US` / `TSLA.NASDAQ`（裸代码会归一成 `*.US`）。
+    - 货币单位写进 `unit`：A 股常用 `亿元`，美股常用 `百万美元` / `十亿美元`，前后保持一致即可。
+    - 必填三条主干：`revenue` 营业收入、`netProfit` 归母净利润（美股对应 net income attributable to common）、`opCash` 经营活动现金流净额（**五年都不能有空值**）。
+    - 再补至少 3 项：`grossMargin` 毛利率、`receivables` 应收、`inventory` 存货、`cash` 货币资金、`debt` 有息负债、`totalAssets` 总资产、`equity` 归母净资产、`roe`、`pe`、`pb`、`dividend`、`capex`、`equityRaise`。
+    - 每个数组长度必须等于 `years`，某年真拿不到就写 `null`（图上会留缺口，不会编数）。
+2. `stock_data action=check` 复查，直到返回"数据完整"。差什么，它会告诉你科目名和**去报表哪一行拿**。
+3. 数据集不完整时：补齐，或 `verdict` 时显式 `force: true` + `overrideReason`（会留痕）。**底稿缺失不可 force 绕过。**
+
+顺序固定的原因：先有原文，才有数；先有数，才有图；先有图，才有判断；先有判断，才写规则。反过来做的，都是在给自己找理由。
 
 ## 一、行业与生意（先看生意，再看报表）
 
@@ -78,6 +89,8 @@ verdict: pass | watch | fail | suspect | na
 待跟踪异常：<2–3 条，每条带"下次看什么数据能确认/排除">
 数据截止：<财报期 / 行情日期>
 ```
+
+写入 `stock_os verdict` 后，工具会**自动**生成 `reports/<代码>-report.html`（A/H/美股相同），不必再单独调 `stock_report`；若自动失败再手动 `stock_report action=emit`。
 
 ## 七、降级规则（没有数据时）
 
