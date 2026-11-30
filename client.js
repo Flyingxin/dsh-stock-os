@@ -649,6 +649,137 @@ window.__ModuleLoader__.load({
       ])
     }
 
+    function TtmValuation({ ctx }) {
+      const [symbol, setSymbol] = useState('')
+      const [error, setError] = useState('')
+      const [busy, setBusy] = useState(false)
+      const [result, setResult] = useState(null)
+
+      function ttmPrompt(sym) {
+        return '对 ' + sym + ' 做 TTM 估值：直接调用 stock_ttm action=run symbol=' + sym
+          + '，根据返回的 HTML 链接解读当前相对自身五年均值±1σ与行业市盈率的位置。'
+          + '不要走 stock_filings / stock_data / verdict 流程。'
+      }
+
+      function openChat() {
+        const sym = symbol.trim().toUpperCase()
+        if (!sym) {
+          setError('请先填写股票代码')
+          return
+        }
+        const prompt = ttmPrompt(sym)
+        setError('')
+        try {
+          const nav = workspaceNav(ctx)
+          if (nav && typeof nav.startSession === 'function') {
+            nav.startSession(undefined, { prompt, whenDraftExists: 'replace' })
+            return
+          }
+          throw new Error('当前客户端不支持直接新建会话，提示词已复制到剪贴板')
+        } catch (err) {
+          setError(err.message || String(err))
+          try {
+            if (navigator.clipboard) navigator.clipboard.writeText(prompt)
+          } catch {
+            // ignore
+          }
+        }
+      }
+
+      async function generateDirect() {
+        const sym = symbol.trim().toUpperCase()
+        if (!sym) {
+          setError('请先填写股票代码')
+          return
+        }
+        setBusy(true)
+        setError('')
+        setResult(null)
+        try {
+          const data = await api('/api/ttm', {
+            method: 'POST',
+            body: JSON.stringify({ symbol: sym, action: 'run' }),
+          })
+          setResult(data)
+        } catch (err) {
+          setError(err.message || String(err))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const stats = result && result.stats
+
+      return h('div', { style: { maxWidth: 560, display: 'grid', gap: 12 } }, [
+        h('div', { key: 'intro', style: css.card }, [
+          h('div', { key: 't', style: { fontSize: 14, fontWeight: 650, marginBottom: 6 } }, 'TTM 估值'),
+          h('div', { key: 'd', style: { ...css.bodyText, color: 'var(--dsw-alias-label-secondary)' } },
+            '独立模块：自动拉取 A 股近五年周频 PE(TTM)，用自身均值±1σ画高估/正常/低估带，并叠加行业市盈率水平线，输出 HTML 图表。不走调研档案流水线。'),
+        ]),
+        h('div', { key: 'form', style: { ...css.card, display: 'grid', gap: 8 } }, [
+          h('input', {
+            key: 'symbol',
+            style: css.input,
+            placeholder: 'A 股代码，如 600519.SH / 000858.SZ',
+            value: symbol,
+            onChange: (e) => setSymbol(e.target.value),
+            onKeyDown: (e) => {
+              if (e.key === 'Enter') openChat()
+            },
+          }),
+          h('div', { key: 'hint', style: css.muted },
+            '「新对话」会附上 stock_ttm 提示词；「直接生成」跳过 Agent，面板内出图（便于自测）。'),
+          error ? h('div', { key: 'err', style: { ...css.muted, ...css.danger } }, error) : null,
+          h('div', { key: 'actions', style: { display: 'flex', flexWrap: 'wrap', gap: 8 } }, [
+            h('button', {
+              key: 'chat',
+              type: 'button',
+              style: css.btnPrimary,
+              onClick: openChat,
+            }, '在新对话里开始估值'),
+            h('button', {
+              key: 'direct',
+              type: 'button',
+              style: css.btn,
+              disabled: busy,
+              onClick: generateDirect,
+            }, busy ? '生成中…' : '直接生成 HTML'),
+          ]),
+        ]),
+        result ? h('div', { key: 'out', style: { ...css.card, display: 'grid', gap: 8 } }, [
+          h('div', { key: 'msg', style: css.bodyText }, result.message || '已生成'),
+          stats ? h('div', {
+            key: 'stats',
+            style: { ...css.muted, display: 'grid', gap: 4, fontSize: 12 },
+          }, [
+            h('div', { key: '1' },
+              '最新 PE ' + (stats.latest != null ? stats.latest : '—')
+              + ' · μ ' + (stats.mean != null ? stats.mean : '—')
+              + ' · σ ' + (stats.std != null ? stats.std : '—')),
+            h('div', { key: '2' },
+              '低估 ' + (stats.low != null ? stats.low : '—')
+              + ' / 高估 ' + (stats.high != null ? stats.high : '—')
+              + ' · 行业 ' + (stats.industryPe != null ? stats.industryPe : '—')
+              + (stats.boardName ? '（' + stats.boardName + '）' : '')),
+          ]) : null,
+          result.url
+            ? h('a', {
+              key: 'link',
+              href: result.url,
+              target: '_blank',
+              rel: 'noreferrer',
+              style: {
+                color: 'var(--dsw-alias-brand-primary)',
+                fontSize: 13,
+                fontWeight: 600,
+                textDecoration: 'none',
+              },
+            }, '打开估值图 →')
+            : null,
+        ]) : null,
+      ])
+    }
+
     function DetailPanel({ symbol, onContinue, onOpenPlaybook, onOpenPrompts }) {
       const [data, setData] = useState(null)
       const [guidance, setGuidance] = useState(null)
@@ -1402,6 +1533,7 @@ window.__ModuleLoader__.load({
         ]),
         h('div', { key: 'tabs', style: css.tabs }, [
           ['dossiers', t('tabDossiers')],
+          ['ttm', t('tabTtm')],
           ['playbooks', t('tabPlaybooks')],
           ['prompts', t('tabPrompts')],
           ['journal', t('tabJournal')],
@@ -1461,6 +1593,7 @@ window.__ModuleLoader__.load({
               onOpenPrompts: () => setTab('prompts'),
             })),
           ]) : null,
+          tab === 'ttm' ? h(TtmValuation, { key: 'ttm', ctx }) : null,
           tab === 'playbooks' ? h(PlaybooksView, {
             key: 'pb-' + playbookStage,
             initialStage: playbookStage,
@@ -1596,7 +1729,7 @@ window.__ModuleLoader__.load({
     }
 
     if (typeof window !== 'undefined' && typeof window.__STOCK_OS_TEST__ === 'function') {
-      window.__STOCK_OS_TEST__({ LedgerPage, DetailPanel, DossierList, StartResearch, PromptsView })
+      window.__STOCK_OS_TEST__({ LedgerPage, DetailPanel, DossierList, StartResearch, TtmValuation, PromptsView })
     }
 
     return {
@@ -1610,6 +1743,7 @@ window.__ModuleLoader__.load({
             subtitle: '先看状态，再动手；规则写在交易之前',
             refresh: '刷新',
             tabDossiers: '工作台',
+            tabTtm: 'TTM估值',
             tabPlaybooks: '手册',
             tabPrompts: '提示词',
             tabJournal: '流水',
@@ -1622,6 +1756,7 @@ window.__ModuleLoader__.load({
             subtitle: 'Status first; rules before trades',
             refresh: 'Refresh',
             tabDossiers: 'Workspace',
+            tabTtm: 'TTM valuation',
             tabPlaybooks: 'Playbooks',
             tabPrompts: 'Prompts',
             tabJournal: 'Journal',

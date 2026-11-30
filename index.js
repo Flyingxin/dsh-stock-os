@@ -35,6 +35,8 @@ import {
 import { emit as emitNotes, loadIndex, parts as noteParts, search as searchNotes } from './lib/notes.js'
 import { buildChartsHtml } from './lib/charts.js'
 import { buildReportHtml, computeChecks } from './lib/report.js'
+import { requireAShare } from './lib/market.js'
+import { runTtmValuation } from './lib/ttm.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const STAGES = ['idea', 'research', 'plan', 'open', 'hold', 'closed']
@@ -1103,6 +1105,75 @@ function registerResearchTools(ctx, dir) {
     },
     execute: args => handleReport(dir, args).then(jsonSafe),
   })
+
+  ctx.tools.register({
+    name: 'stock_ttm',
+    description:
+      '独立 TTM 估值模块（与买前调研流水线无关）：自动从东方财富拉取 A 股近五年日频 PE(TTM)，'
+      + '聚合成周线后按自身均值±1σ画出高估/正常/低估带，并叠加行业市盈率水平线，生成 HTML 图表。'
+      + ' 仅支持 A 股（.SH/.SZ/.BJ）。不要求 filings / dataset / verdict。',
+    parameters: {
+      action: {
+        type: 'string',
+        required: true,
+        enum: ['run', 'preview'],
+        description: 'run=拉数并写 HTML；preview=拉数算带但不写文件',
+      },
+      symbol: { type: 'string', required: true, description: 'A 股代码，如 600519.SH / 000858.SZ' },
+      force: { type: 'boolean', description: '忽略本地缓存，强制重拉行情' },
+      path: { type: 'string', description: '自定义 HTML 输出路径' },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: true,
+        required: ['ok'],
+        properties: {
+          ok: { type: 'boolean' },
+          message: { type: 'string' },
+          path: { type: 'string' },
+          url: { type: 'string' },
+          figures: { type: 'integer' },
+          bytes: { type: 'integer' },
+          chars: { type: 'integer' },
+          stats: { type: 'object', additionalProperties: true },
+        },
+      },
+      render: (_a, v) => {
+        const lines = [v.message || 'ok']
+        const s = v.stats || {}
+        if (s.latest != null) {
+          lines.push(
+            `最新 PE ${s.latest}（${s.latestDate || '—'}）· μ ${s.mean} · σ ${s.std}`
+            + ` · 低估 ${s.low} / 高估 ${s.high}`
+            + (s.industryPe != null ? ` · 行业 ${s.industryPe}` : ''),
+          )
+        }
+        if (v.url) lines.push(`打开：${v.url}`)
+        return [{ type: 'text', text: lines.join('\n') }]
+      },
+    },
+    execute: args => handleTtm(dir, args).then(jsonSafe),
+  })
+}
+
+async function handleTtm(dir, args) {
+  // Prefer A-share inference (bare 600519 → 600519.SH) before the generic normalizer,
+  // which would leave bare digits without a market suffix.
+  let symbol
+  try {
+    symbol = requireAShare(args.symbol).symbol
+  } catch (error) {
+    // Re-throw clear A-share errors; only fall through for empty input via normalizeSymbol.
+    if (String(args.symbol || '').trim()) throw error
+    symbol = normalizeSymbol(args.symbol)
+  }
+  return runTtmValuation(dir, {
+    symbol,
+    force: !!args.force,
+    path: args.path || null,
+    action: args.action || 'run',
+  })
 }
 
 function renderGuidanceStatus(value) {
@@ -1388,6 +1459,7 @@ export function apply(ctx, config = {}) {
         + ' 买前调研硬顺序：stock_filings prepare（近五年年报 TXT；A/H/美自动下载）→ 从 TXT 填 stock_data 且 check 通过 → stock_notes → stock_charts（可选）→ stock_os verdict（写入后自动生成结论报告 HTML）。'
         + ' 年报底稿凑不齐则停止分析，告知用户把文字型完整年报放到 filings/<代码>/pdf/ 并命名 YYYY_公司_年报.pdf（或 .html），再 prepare；不得跳过。'
         + ' "无法判断"就写无法判断，不要用行业均值或上年外推。'
+        + ' 独立 TTM 估值带用 stock_ttm（A 股近五年周频 PE±1σ 与行业线 HTML），与买前调研流水线无关，不要为此去跑 filings/dataset/verdict。'
         + ' 本工具不预测涨跌；任何买卖判断都要落到规则条文与流水上。',
     })
   } catch {
