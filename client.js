@@ -714,13 +714,13 @@ window.__ModuleLoader__.load({
         h('div', { key: 'intro', style: css.card }, [
           h('div', { key: 't', style: { fontSize: 14, fontWeight: 650, marginBottom: 6 } }, 'TTM 估值'),
           h('div', { key: 'd', style: { ...css.bodyText, color: 'var(--dsw-alias-label-secondary)' } },
-            '独立模块：自动拉取 A 股近五年周频 PE(TTM)，用自身均值±1σ画高估/正常/低估带，并叠加行业市盈率水平线，输出 HTML 图表。不走调研档案流水线。'),
+            '独立模块：自动拉取 A/H/美近五年周频 PE(TTM)，用自身均值±1σ画高估/正常/低估带，并叠加行业市盈率水平线（港美暂缺行业线），输出 HTML 图表。不走调研档案流水线。'),
         ]),
         h('div', { key: 'form', style: { ...css.card, display: 'grid', gap: 8 } }, [
           h('input', {
             key: 'symbol',
             style: css.input,
-            placeholder: 'A 股代码，如 600519.SH / 000858.SZ',
+            placeholder: '代码，如 600519.SH / 00700.HK / AAPL.US',
             value: symbol,
             onChange: (e) => setSymbol(e.target.value),
             onKeyDown: (e) => {
