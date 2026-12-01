@@ -649,17 +649,132 @@ window.__ModuleLoader__.load({
       ])
     }
 
+    function formatTtmWhen(iso) {
+      if (!iso) return '—'
+      const s = String(iso).replace('T', ' ')
+      return s.length >= 19 ? s.slice(0, 19) : s.slice(0, 16)
+    }
+
+    function TtmReportPreview({ url, title, onClose }) {
+      if (!url) return null
+      return h('div', {
+        style: {
+          position: 'fixed',
+          inset: 0,
+          zIndex: 80,
+          background: 'color-mix(in srgb, var(--dsw-alias-label-primary) 45%, transparent)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 24,
+        },
+        onClick: (e) => { if (e.target === e.currentTarget) onClose() },
+      }, [
+        h('div', {
+          key: 'panel',
+          style: {
+            width: 'min(1120px, 96vw)',
+            height: '92vh',
+            display: 'flex',
+            flexDirection: 'column',
+            background: 'var(--dsw-alias-bg-base)',
+            border: '0.5px solid var(--dsw-alias-border-l1)',
+            borderRadius: 12,
+            overflow: 'hidden',
+            boxShadow: '0 24px 60px rgba(0, 0, 0, 0.28)',
+          },
+        }, [
+          h('div', {
+            key: 'bar',
+            style: {
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              padding: '10px 14px',
+              borderBottom: '0.5px solid var(--dsw-alias-border-l1)',
+            },
+          }, [
+            h('strong', { key: 't', style: { fontSize: 13 } }, title || 'TTM 估值报告'),
+            h('div', { key: 'b', style: { display: 'flex', gap: 8 } }, [
+              h('a', {
+                key: 'open',
+                href: url,
+                target: '_blank',
+                rel: 'noopener',
+                style: { ...css.btn, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' },
+              }, '浏览器打开'),
+              h('button', {
+                key: 'x',
+                type: 'button',
+                style: css.btn,
+                onClick: onClose,
+              }, '关闭'),
+            ]),
+          ]),
+          h('iframe', {
+            key: 'f',
+            src: url,
+            title: title || 'TTM 估值报告',
+            style: {
+              flex: 1,
+              width: '100%',
+              border: 0,
+              background: 'var(--dsw-alias-bg-base)',
+            },
+          }),
+        ]),
+      ])
+    }
+
     function TtmValuation({ ctx }) {
       const [symbol, setSymbol] = useState('')
+      const [years, setYears] = useState('8')
       const [error, setError] = useState('')
       const [busy, setBusy] = useState(false)
       const [result, setResult] = useState(null)
+      const [history, setHistory] = useState([])
+      const [historyBusy, setHistoryBusy] = useState(false)
+      const [historyFilter, setHistoryFilter] = useState('')
+      const [historyError, setHistoryError] = useState('')
+      const [preview, setPreview] = useState(null)
 
-      function ttmPrompt(sym) {
+      function parseYearsInput() {
+        const raw = String(years || '').trim()
+        if (!raw) return 8
+        const n = Math.round(Number(raw))
+        if (!Number.isFinite(n) || n < 5 || n > 10) {
+          throw new Error('回溯年数请填 5–10 的整数（默认 8）')
+        }
+        return n
+      }
+
+      function ttmPrompt(sym, y) {
         return '对 ' + sym + ' 做 TTM 估值：直接调用 stock_ttm action=run symbol=' + sym
-          + '，根据返回的 HTML 链接解读当前相对自身五年均值±1σ与行业市盈率的位置。'
+          + ' years=' + y
+          + '，根据返回的 HTML 链接解读当前相对自身' + y + '年均值±1σ的位置，并对照低估/正常/高估对应股价。'
           + '不要走 stock_filings / stock_data / verdict 流程。'
       }
+
+      const refreshHistory = useCallback(async (filterSym) => {
+        setHistoryBusy(true)
+        setHistoryError('')
+        try {
+          const q = new URLSearchParams({ limit: '80' })
+          const sym = String(filterSym || '').trim().toUpperCase()
+          if (sym) q.set('symbol', sym)
+          const data = await api('/api/ttm/history?' + q.toString())
+          setHistory(data.rows || [])
+        } catch (err) {
+          setHistoryError(err.message || String(err))
+        } finally {
+          setHistoryBusy(false)
+        }
+      }, [])
+
+      useEffect(() => {
+        refreshHistory('')
+      }, [refreshHistory])
 
       function openChat() {
         const sym = symbol.trim().toUpperCase()
@@ -667,7 +782,14 @@ window.__ModuleLoader__.load({
           setError('请先填写股票代码')
           return
         }
-        const prompt = ttmPrompt(sym)
+        let y
+        try {
+          y = parseYearsInput()
+        } catch (err) {
+          setError(err.message || String(err))
+          return
+        }
+        const prompt = ttmPrompt(sym, y)
         setError('')
         try {
           const nav = workspaceNav(ctx)
@@ -692,15 +814,29 @@ window.__ModuleLoader__.load({
           setError('请先填写股票代码')
           return
         }
+        let y
+        try {
+          y = parseYearsInput()
+        } catch (err) {
+          setError(err.message || String(err))
+          return
+        }
         setBusy(true)
         setError('')
         setResult(null)
         try {
           const data = await api('/api/ttm', {
             method: 'POST',
-            body: JSON.stringify({ symbol: sym, action: 'run' }),
+            body: JSON.stringify({ symbol: sym, years: y, action: 'run' }),
           })
           setResult(data)
+          await refreshHistory(historyFilter)
+          if (data.url) {
+            setPreview({
+              url: data.latestUrl || data.url,
+              title: 'TTM · ' + (data.name || data.symbol || sym),
+            })
+          }
         } catch (err) {
           setError(err.message || String(err))
         } finally {
@@ -708,75 +844,244 @@ window.__ModuleLoader__.load({
         }
       }
 
+      function openReport(row) {
+        if (!row || !row.url) return
+        setPreview({
+          url: row.url,
+          title: 'TTM · ' + (row.name || row.symbol || row.file || '报告'),
+        })
+      }
+
+      function reuseHistoryRow(row) {
+        if (!row) return
+        setSymbol(row.symbol || '')
+        if (row.years != null || (row.stats && row.stats.years != null)) {
+          setYears(String(row.years != null ? row.years : row.stats.years))
+        }
+        setError('')
+      }
+
+      async function deleteHistoryRow(row) {
+        if (!row || !row.file) return
+        if (!window.confirm('删除报告 ' + row.file + '？')) return
+        try {
+          await api('/api/ttm/history/delete', {
+            method: 'POST',
+            body: JSON.stringify({ file: row.file }),
+          })
+          if (preview && preview.url === row.url) setPreview(null)
+          await refreshHistory(historyFilter)
+        } catch (err) {
+          setHistoryError(err.message || String(err))
+        }
+      }
+
       const stats = result && result.stats
 
-      return h('div', { style: { maxWidth: 560, display: 'grid', gap: 12 } }, [
-        h('div', { key: 'intro', style: css.card }, [
-          h('div', { key: 't', style: { fontSize: 14, fontWeight: 650, marginBottom: 6 } }, 'TTM 估值'),
-          h('div', { key: 'd', style: { ...css.bodyText, color: 'var(--dsw-alias-label-secondary)' } },
-            '独立模块：自动拉取 A/H/美近五年周频 PE(TTM)，用自身均值±1σ画高估/正常/低估带，并叠加行业市盈率水平线（港美暂缺行业线），输出 HTML 图表。不走调研档案流水线。'),
-        ]),
-        h('div', { key: 'form', style: { ...css.card, display: 'grid', gap: 8 } }, [
-          h('input', {
-            key: 'symbol',
-            style: css.input,
-            placeholder: '代码，如 600519.SH / 00700.HK / AAPL.US',
-            value: symbol,
-            onChange: (e) => setSymbol(e.target.value),
-            onKeyDown: (e) => {
-              if (e.key === 'Enter') openChat()
-            },
-          }),
-          h('div', { key: 'hint', style: css.muted },
-            '「新对话」会附上 stock_ttm 提示词；「直接生成」跳过 Agent，面板内出图（便于自测）。'),
-          error ? h('div', { key: 'err', style: { ...css.muted, ...css.danger } }, error) : null,
-          h('div', { key: 'actions', style: { display: 'flex', flexWrap: 'wrap', gap: 8 } }, [
-            h('button', {
-              key: 'chat',
-              type: 'button',
-              style: css.btnPrimary,
-              onClick: openChat,
-            }, '在新对话里开始估值'),
-            h('button', {
-              key: 'direct',
-              type: 'button',
-              style: css.btn,
-              disabled: busy,
-              onClick: generateDirect,
-            }, busy ? '生成中…' : '直接生成 HTML'),
+      return h(Fragment, null, [
+        h('div', { key: 'page', style: { maxWidth: 720, display: 'grid', gap: 12 } }, [
+          h('div', { key: 'intro', style: css.card }, [
+            h('div', { key: 't', style: { fontSize: 14, fontWeight: 650, marginBottom: 6 } }, 'TTM 估值'),
+            h('div', { key: 'd', style: { ...css.bodyText, color: 'var(--dsw-alias-label-secondary)' } },
+              '独立模块：自动拉取 A/H/美周频 PE(TTM)，回溯年数可填 5–10（默认 8）。报告写在 reports/ 下（如 600519.SH-ttm.html）。点击下方卡片即可弹窗预览。'),
+          ]),
+          h('div', { key: 'form', style: { ...css.card, display: 'grid', gap: 8 } }, [
+            h('input', {
+              key: 'symbol',
+              style: css.input,
+              placeholder: '代码，如 600519.SH / 00700.HK / AAPL.US',
+              value: symbol,
+              onChange: (e) => setSymbol(e.target.value),
+              onKeyDown: (e) => {
+                if (e.key === 'Enter') openChat()
+              },
+            }),
+            h('div', {
+              key: 'yearsRow',
+              style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+            }, [
+              h('label', {
+                key: 'yl',
+                style: { ...css.muted, fontSize: 12, whiteSpace: 'nowrap' },
+              }, '回溯年数'),
+              h('input', {
+                key: 'years',
+                type: 'number',
+                min: 5,
+                max: 10,
+                step: 1,
+                style: { ...css.input, width: 88, flex: 'none' },
+                value: years,
+                onChange: (e) => setYears(e.target.value),
+                onKeyDown: (e) => {
+                  if (e.key === 'Enter') openChat()
+                },
+              }),
+              h('span', { key: 'yr', style: css.muted }, '5–10 年，默认 8'),
+            ]),
+            h('div', { key: 'hint', style: css.muted },
+              '「新对话」会附上 stock_ttm 提示词；「直接生成」跳过 Agent，面板内出图（便于自测）。'),
+            error ? h('div', { key: 'err', style: { ...css.muted, ...css.danger } }, error) : null,
+            h('div', { key: 'actions', style: { display: 'flex', flexWrap: 'wrap', gap: 8 } }, [
+              h('button', {
+                key: 'chat',
+                type: 'button',
+                style: css.btnPrimary,
+                onClick: openChat,
+              }, '在新对话里开始估值'),
+              h('button', {
+                key: 'direct',
+                type: 'button',
+                style: css.btn,
+                disabled: busy,
+                onClick: generateDirect,
+              }, busy ? '生成中…' : '直接生成 HTML'),
+            ]),
+          ]),
+          result ? h('div', { key: 'out', style: { ...css.card, display: 'grid', gap: 8 } }, [
+            h('div', { key: 'msg', style: css.bodyText }, result.message || '已生成'),
+            stats ? h('div', {
+              key: 'stats',
+              style: { ...css.muted, display: 'grid', gap: 4, fontSize: 12 },
+            }, [
+              h('div', { key: '0' },
+                '回溯 ' + (stats.years != null ? stats.years : '—') + ' 年'),
+              h('div', { key: '1' },
+                '最新 PE ' + (stats.latest != null ? stats.latest : '—')
+                + ' · μ ' + (stats.mean != null ? stats.mean : '—')
+                + ' · σ ' + (stats.std != null ? stats.std : '—')),
+              h('div', { key: '2' },
+                '低估 ' + (stats.low != null ? stats.low : '—')
+                + ' / 正常 ' + (stats.fair != null ? stats.fair : '—')
+                + ' / 高估 ' + (stats.high != null ? stats.high : '—')),
+              stats.fairPrice != null
+                ? h('div', { key: '3' },
+                  '对应股价 低估 ' + stats.lowPrice
+                  + ' / 正常 ' + stats.fairPrice
+                  + ' / 高估 ' + stats.highPrice
+                  + (stats.priceUnit ? ' ' + stats.priceUnit : ''))
+                : null,
+            ]) : null,
+          ]) : null,
+          h('div', { key: 'hist', style: { ...css.card, display: 'grid', gap: 10 } }, [
+            h('div', {
+              key: 'ht',
+              style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+            }, [
+              h('div', { key: 'title', style: { fontSize: 14, fontWeight: 650 } },
+                '报告卡片（reports/*-ttm.html）'),
+              h('button', {
+                key: 'refresh',
+                type: 'button',
+                style: css.btn,
+                disabled: historyBusy,
+                onClick: () => refreshHistory(historyFilter),
+              }, historyBusy ? '刷新中…' : '刷新'),
+            ]),
+            h('div', {
+              key: 'filter',
+              style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
+            }, [
+              h('input', {
+                key: 'hf',
+                style: { ...css.input, flex: 1, minWidth: 160 },
+                placeholder: '按代码筛选，如 600519.SH（空=全部）',
+                value: historyFilter,
+                onChange: (e) => setHistoryFilter(e.target.value),
+                onKeyDown: (e) => {
+                  if (e.key === 'Enter') refreshHistory(historyFilter)
+                },
+              }),
+              h('button', {
+                key: 'apply',
+                type: 'button',
+                style: css.btn,
+                disabled: historyBusy,
+                onClick: () => refreshHistory(historyFilter),
+              }, '筛选'),
+            ]),
+            historyError
+              ? h('div', { key: 'herr', style: { ...css.muted, ...css.danger } }, historyError)
+              : null,
+            history.length === 0
+              ? h('div', { key: 'empty', style: css.muted },
+                historyBusy ? '扫描 reports…' : 'reports 下还没有 *-ttm.html / *.ttm.html。生成一次后会出现卡片。')
+              : h('div', {
+                key: 'grid',
+                style: {
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
+                  gap: 10,
+                },
+              }, history.map((row) => {
+                const s = row.stats || {}
+                const y = row.years != null ? row.years : s.years
+                return h('div', {
+                  key: row.file || row.id,
+                  role: 'button',
+                  tabIndex: 0,
+                  onClick: () => openReport(row),
+                  onKeyDown: (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      openReport(row)
+                    }
+                  },
+                  style: {
+                    ...css.card,
+                    margin: 0,
+                    padding: '12px 12px 10px',
+                    cursor: 'pointer',
+                    display: 'grid',
+                    gap: 6,
+                    transition: 'border-color 120ms ease, background 120ms ease',
+                  },
+                }, [
+                  h('div', {
+                    key: 'top',
+                    style: { display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'flex-start' },
+                  }, [
+                    h('div', { key: 'who', style: { fontSize: 13, fontWeight: 650, lineHeight: 1.35 } },
+                      row.symbol || '—'),
+                    h('div', { key: 'when', style: { ...css.muted, fontSize: 11, whiteSpace: 'nowrap' } },
+                      formatTtmWhen(row.generatedAt).slice(0, 16)),
+                  ]),
+                  h('div', { key: 'name', style: { ...css.muted, fontSize: 12 } },
+                    row.name || row.file || 'TTM 报告'),
+                  h('div', { key: 'meta', style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } },
+                    (y != null ? y + '年' : '—')
+                    + (s.latest != null ? ' · PE ' + s.latest : '')
+                    + (s.fairPrice != null ? ' · ≈' + s.fairPrice + (s.priceUnit || '') : '')),
+                  h('div', {
+                    key: 'acts',
+                    style: { display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 2 },
+                    onClick: (e) => e.stopPropagation(),
+                  }, [
+                    h('button', {
+                      key: 'reuse',
+                      type: 'button',
+                      style: { ...css.btnGhost, fontSize: 12, padding: '4px 8px' },
+                      onClick: () => reuseHistoryRow(row),
+                    }, '填入'),
+                    h('button', {
+                      key: 'del',
+                      type: 'button',
+                      style: { ...css.btnGhost, fontSize: 12, padding: '4px 8px' },
+                      onClick: () => deleteHistoryRow(row),
+                    }, '删除'),
+                  ]),
+                ])
+              })),
           ]),
         ]),
-        result ? h('div', { key: 'out', style: { ...css.card, display: 'grid', gap: 8 } }, [
-          h('div', { key: 'msg', style: css.bodyText }, result.message || '已生成'),
-          stats ? h('div', {
-            key: 'stats',
-            style: { ...css.muted, display: 'grid', gap: 4, fontSize: 12 },
-          }, [
-            h('div', { key: '1' },
-              '最新 PE ' + (stats.latest != null ? stats.latest : '—')
-              + ' · μ ' + (stats.mean != null ? stats.mean : '—')
-              + ' · σ ' + (stats.std != null ? stats.std : '—')),
-            h('div', { key: '2' },
-              '低估 ' + (stats.low != null ? stats.low : '—')
-              + ' / 高估 ' + (stats.high != null ? stats.high : '—')
-              + ' · 行业 ' + (stats.industryPe != null ? stats.industryPe : '—')
-              + (stats.boardName ? '（' + stats.boardName + '）' : '')),
-          ]) : null,
-          result.url
-            ? h('a', {
-              key: 'link',
-              href: result.url,
-              target: '_blank',
-              rel: 'noreferrer',
-              style: {
-                color: 'var(--dsw-alias-brand-primary)',
-                fontSize: 13,
-                fontWeight: 600,
-                textDecoration: 'none',
-              },
-            }, '打开估值图 →')
-            : null,
-        ]) : null,
+        preview
+          ? h(TtmReportPreview, {
+            key: 'preview',
+            url: preview.url,
+            title: preview.title,
+            onClose: () => setPreview(null),
+          })
+          : null,
       ])
     }
 
@@ -1422,7 +1727,7 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    function fillPromptTemplate(text, { symbol, name, price, avgCost, qty }) {
+    function fillPromptTemplate(text, { symbol, name, price, avgCost, qty, years }) {
       const namePart = name ? '（' + name + '）' : ''
       return String(text || '')
         .replace(/\{\{symbol\}\}/g, symbol || '代码')
@@ -1431,6 +1736,7 @@ window.__ModuleLoader__.load({
         .replace(/\{\{price\}\}/g, price != null && price !== '' ? String(price) : '现价')
         .replace(/\{\{avgCost\}\}/g, avgCost != null ? String(avgCost) : '成本')
         .replace(/\{\{qty\}\}/g, qty != null ? String(qty) : '股数')
+        .replace(/\{\{years\}\}/g, years != null && years !== '' ? String(years) : '8')
     }
 
     function LedgerPage({ ctx }) {

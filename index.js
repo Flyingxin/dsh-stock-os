@@ -35,7 +35,7 @@ import {
 import { emit as emitNotes, loadIndex, parts as noteParts, search as searchNotes } from './lib/notes.js'
 import { buildChartsHtml } from './lib/charts.js'
 import { buildReportHtml, computeChecks } from './lib/report.js'
-import { requireTtmSymbol } from './lib/market.js'
+import { requireTtmSymbol, normalizeTtmYears, TTM_YEARS, TTM_YEARS_MIN, TTM_YEARS_MAX } from './lib/market.js'
 import { runTtmValuation } from './lib/ttm.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -1109,8 +1109,9 @@ function registerResearchTools(ctx, dir) {
   ctx.tools.register({
     name: 'stock_ttm',
     description:
-      '独立 TTM 估值模块（与买前调研流水线无关）：自动从东方财富拉取近五年日频 PE(TTM)，'
-      + '聚合成周线后按自身均值±1σ画出高估/正常/低估带，并叠加行业市盈率水平线，生成 HTML 图表。'
+      '独立 TTM 估值模块（与买前调研流水线无关）：自动从东方财富拉取日频 PE(TTM)，'
+      + '聚合成周线后按自身均值±1σ画出高估/正常/低估带，并标定各估值带对应股价，生成 HTML 图表。'
+      + ` 回溯年数 years 可选，默认 ${TTM_YEARS}，范围 ${TTM_YEARS_MIN}–${TTM_YEARS_MAX}。`
       + ' 支持 A 股（.SH/.SZ/.BJ）、港股（.HK）、美股（.US/.NASDAQ 等）。'
       + ' A 股用东财估值日频；港美用日收盘价÷EPS(TTM) 推算。不要求 filings / dataset / verdict。',
     parameters: {
@@ -1124,6 +1125,10 @@ function registerResearchTools(ctx, dir) {
         type: 'string',
         required: true,
         description: '代码，如 600519.SH / 00700.HK / AAPL.US',
+      },
+      years: {
+        type: 'number',
+        description: `回溯年数，整数 ${TTM_YEARS_MIN}–${TTM_YEARS_MAX}，默认 ${TTM_YEARS}`,
       },
       force: { type: 'boolean', description: '忽略本地缓存，强制重拉行情' },
       path: { type: 'string', description: '自定义 HTML 输出路径' },
@@ -1149,9 +1154,11 @@ function registerResearchTools(ctx, dir) {
         const s = v.stats || {}
         if (s.latest != null) {
           lines.push(
-            `最新 PE ${s.latest}（${s.latestDate || '—'}）· μ ${s.mean} · σ ${s.std}`
+            `近${s.years != null ? s.years : TTM_YEARS}年 · 最新 PE ${s.latest}（${s.latestDate || '—'}）· μ ${s.mean} · σ ${s.std}`
             + ` · 低估 ${s.low} / 高估 ${s.high}`
-            + (s.industryPe != null ? ` · 行业 ${s.industryPe}` : ''),
+            + (s.fairPrice != null
+              ? ` · 对应股价 低估 ${s.lowPrice} / 正常 ${s.fairPrice} / 高估 ${s.highPrice} ${s.priceUnit || ''}`
+              : ''),
           )
         }
         if (v.url) lines.push(`打开：${v.url}`)
@@ -1165,8 +1172,10 @@ function registerResearchTools(ctx, dir) {
 async function handleTtm(dir, args) {
   // requireTtmSymbol covers A/H/US inference (bare 600519 / 00700 / AAPL).
   const symbol = requireTtmSymbol(args.symbol).symbol
+  const years = normalizeTtmYears(args.years)
   return runTtmValuation(dir, {
     symbol,
+    years,
     force: !!args.force,
     path: args.path || null,
     action: args.action || 'run',
@@ -1456,7 +1465,7 @@ export function apply(ctx, config = {}) {
         + ' 买前调研硬顺序：stock_filings prepare（近五年年报 TXT；A/H/美自动下载）→ 从 TXT 填 stock_data 且 check 通过 → stock_notes → stock_charts（可选）→ stock_os verdict（写入后自动生成结论报告 HTML）。'
         + ' 年报底稿凑不齐则停止分析，告知用户把文字型完整年报放到 filings/<代码>/pdf/ 并命名 YYYY_公司_年报.pdf（或 .html），再 prepare；不得跳过。'
         + ' "无法判断"就写无法判断，不要用行业均值或上年外推。'
-        + ' 独立 TTM 估值带用 stock_ttm（A/H/美近五年周频 PE±1σ 与行业线 HTML），与买前调研流水线无关，不要为此去跑 filings/dataset/verdict。'
+        + ` 独立 TTM 估值带用 stock_ttm（A/H/美周频 PE±1σ 及对应股价 HTML；years 默认 ${TTM_YEARS}，范围 ${TTM_YEARS_MIN}–${TTM_YEARS_MAX}），与买前调研流水线无关，不要为此去跑 filings/dataset/verdict。`
         + ' 本工具不预测涨跌；任何买卖判断都要落到规则条文与流水上。',
     })
   } catch {
