@@ -743,8 +743,8 @@ window.__ModuleLoader__.load({
         const raw = String(years || '').trim()
         if (!raw) return 8
         const n = Math.round(Number(raw))
-        if (!Number.isFinite(n) || n < 5 || n > 10) {
-          throw new Error('回溯年数请填 5–10 的整数（默认 8）')
+        if (!Number.isFinite(n) || n < 1 || n > 10) {
+          throw new Error('回溯年数请填 1–10 的整数（默认 8）')
         }
         return n
       }
@@ -883,7 +883,7 @@ window.__ModuleLoader__.load({
           h('div', { key: 'intro', style: css.card }, [
             h('div', { key: 't', style: { fontSize: 14, fontWeight: 650, marginBottom: 6 } }, 'TTM 估值'),
             h('div', { key: 'd', style: { ...css.bodyText, color: 'var(--dsw-alias-label-secondary)' } },
-              '独立模块：自动拉取 A/H/美周频 PE(TTM)，回溯年数可填 5–10（默认 8）。报告写在 reports/ 下（如 600519.SH-ttm.html）。点击下方卡片即可弹窗预览。'),
+              '独立模块：自动拉取 A/H/美周频 PE(TTM)，回溯年数可填 1–10（默认 8）。报告写在 reports/ 下（如 600519.SH-ttm.html）。点击下方卡片即可弹窗预览。'),
           ]),
           h('div', { key: 'form', style: { ...css.card, display: 'grid', gap: 8 } }, [
             h('input', {
@@ -907,7 +907,7 @@ window.__ModuleLoader__.load({
               h('input', {
                 key: 'years',
                 type: 'number',
-                min: 5,
+                min: 1,
                 max: 10,
                 step: 1,
                 style: { ...css.input, width: 88, flex: 'none' },
@@ -917,7 +917,7 @@ window.__ModuleLoader__.load({
                   if (e.key === 'Enter') openChat()
                 },
               }),
-              h('span', { key: 'yr', style: css.muted }, '5–10 年，默认 8'),
+              h('span', { key: 'yr', style: css.muted }, '1–10 年，默认 8'),
             ]),
             h('div', { key: 'hint', style: css.muted },
               '「新对话」会附上 stock_ttm 提示词；「直接生成」跳过 Agent，面板内出图（便于自测）。'),
