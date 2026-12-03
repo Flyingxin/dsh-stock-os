@@ -949,7 +949,7 @@ function registerResearchTools(ctx, dir) {
       sourcedAt: { type: 'string', description: '数据截止（最新报告期或行情日）' },
       dataset: {
         type: 'object',
-        description: '数据体：{ years:[...], unit, series:{revenue,netProfit,grossMargin,opCash,capex,receivables,inventory,cash,debt,equity,totalAssets,netMargin,roe,dividend,buyback,equityRaise,pe,pb}, industry:{revenueGrowth,grossMargin,roe,debtRatio}, quarters:{labels,revenue,grossMargin} }。每个 series 数组长度须等于 years，缺值用 null',
+        description: '数据体：{ years:[...], unit, series:{revenue,netProfit,grossMargin,opCash,capex,receivables,inventory,cash,debt,equity,totalAssets,netMargin,roe,basicEps,dilutedEps,dividend,buyback,equityRaise,pe,pb}, industry:{revenueGrowth,grossMargin,roe,debtRatio}, quarters:{labels,revenue,grossMargin} }。每个 series 数组长度须等于 years，缺值用 null',
       },
     },
     output: {
@@ -1029,7 +1029,7 @@ function registerResearchTools(ctx, dir) {
   ctx.tools.register({
     name: 'stock_charts',
     description:
-      '把 stock_data 里的近五年数据画成图表概览 HTML（收入/利润/现金流/应收/存货/杠杆/ROE/PE/PB/股东回报/季度）。'
+      '把 stock_data 里的近五年数据画成图表概览 HTML（收入/利润/现金流/应收/存货/杠杆/ROE/每股收益/PE/PB/股东回报/季度）。'
       + ' 只画数据支持的图，缺的字段直接省略，不画预估线。',
     parameters: {
       action: { type: 'string', required: true, enum: ['emit', 'preview'], description: 'emit=写文件，preview=只检查能画几张' },
