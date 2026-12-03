@@ -1695,40 +1695,306 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    function JournalView({ symbolFilter, onClearFilter, onGoWorkspace }) {
+    const JOURNAL_ACTION_LABEL = {
+      note: '备注',
+      review: '复盘',
+      notice: '事件跟踪',
+      trade: '交易',
+      init: '建档',
+      verdict: '买前结论',
+      'verdict-na': '结论不足',
+      'verdict-without-data': '无数据结论',
+      constitution: '策略宪法',
+      plan: '回撤预案',
+      stage: '阶段变更',
+      delete: '删除档案',
+      dataset: '数据写入',
+      report: '报告',
+      'filings-ready': '年报就绪',
+      emit: '生成笔记',
+      error: '错误',
+    }
+    const JOURNAL_UNBOUND_KEY = '__unbound__'
+
+    function formatJournalTs(ts) {
+      return ts ? String(ts).replace('T', ' ').slice(0, 19) : ''
+    }
+
+    function journalEntryTitle(row) {
+      const action = JOURNAL_ACTION_LABEL[row.action] || row.action || '备注'
+      const bits = [action]
+      if (row.trade) bits.push(String(row.trade))
+      if (row.from && row.to) bits.push(String(row.from) + ' → ' + String(row.to))
+      if (row.status) bits.push(String(row.status))
+      return bits.join(' · ')
+    }
+
+    function journalEntryBody(row) {
+      if (row.reason) return String(row.reason)
+      if (row.text) return String(row.text)
+      try {
+        return JSON.stringify(row)
+      } catch {
+        return ''
+      }
+    }
+
+    /** Flat journal.jsonl rows → tree groups by symbol (newest entry first). */
+    function buildJournalTree(rows, nameBySymbol) {
+      const groups = new Map()
+      for (const row of rows || []) {
+        const raw = row && row.symbol != null ? String(row.symbol).trim() : ''
+        const symbol = raw ? raw.toUpperCase() : ''
+        const key = symbol || JOURNAL_UNBOUND_KEY
+        let group = groups.get(key)
+        if (!group) {
+          const name = symbol && nameBySymbol ? nameBySymbol[symbol] : ''
+          group = {
+            key,
+            symbol: symbol || null,
+            name: name || '',
+            label: symbol
+              ? (name ? name + ' / ' + symbol : symbol)
+              : '未绑定标的',
+            entries: [],
+            latestTs: '',
+          }
+          groups.set(key, group)
+        }
+        group.entries.push(row)
+        const ts = row && row.ts ? String(row.ts) : ''
+        if (ts && (!group.latestTs || ts > group.latestTs)) group.latestTs = ts
+      }
+      for (const group of groups.values()) {
+        group.entries.sort((a, b) => String(b.ts || '').localeCompare(String(a.ts || '')))
+        group.count = group.entries.length
+      }
+      return Array.from(groups.values()).sort((a, b) => {
+        if (a.key === JOURNAL_UNBOUND_KEY) return 1
+        if (b.key === JOURNAL_UNBOUND_KEY) return -1
+        return String(b.latestTs || '').localeCompare(String(a.latestTs || ''))
+      })
+    }
+
+    // Match header: chevron 14 + gap 10 → title text starts here; timeline rail aligns to it.
+    const JOURNAL_TITLE_INDENT = 24
+    const JOURNAL_DOT = 'var(--dsw-alias-state-success-primary)'
+    const JOURNAL_RAIL = 'color-mix(in srgb, var(--dsw-alias-state-success-primary) 38%, transparent)'
+
+    function JournalTimeline({ entries, onDelete, deletingId }) {
+      if (!entries || !entries.length) {
+        return h('div', {
+          style: {
+            ...css.muted,
+            padding: '4px 0 2px',
+            marginLeft: JOURNAL_TITLE_INDENT,
+          },
+        }, '暂无流水。')
+      }
+      return h('div', {
+        style: {
+          position: 'relative',
+          marginTop: 10,
+          marginLeft: JOURNAL_TITLE_INDENT,
+        },
+      }, [
+        h('div', {
+          key: 'rail',
+          style: {
+            position: 'absolute',
+            left: 3,
+            top: 8,
+            bottom: 8,
+            width: 2,
+            borderRadius: 1,
+            background: JOURNAL_RAIL,
+            pointerEvents: 'none',
+          },
+        }),
+        ...entries.map((r, i) => h('div', {
+          key: String(r.id != null ? r.id : r.ts || '') + '-' + i,
+          style: {
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 10,
+            paddingBottom: i === entries.length - 1 ? 0 : 14,
+          },
+        }, [
+          h('span', {
+            key: 'dot',
+            style: {
+              flex: '0 0 8px',
+              width: 8,
+              height: 8,
+              marginTop: 5,
+              borderRadius: 999,
+              background: JOURNAL_DOT,
+              boxSizing: 'border-box',
+              border: '2px solid var(--dsw-alias-bg-layer-1)',
+              position: 'relative',
+              zIndex: 1,
+            },
+          }),
+          h('div', {
+            key: 'content',
+            style: { flex: 1, minWidth: 0 },
+          }, [
+            h('div', {
+              key: 'head',
+              style: {
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'baseline',
+                gap: 8,
+                marginBottom: 3,
+              },
+            }, [
+              h('span', {
+                key: 'a',
+                style: { fontSize: 13, fontWeight: 650 },
+              }, journalEntryTitle(r)),
+              h('div', {
+                key: 'right',
+                style: {
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  flexShrink: 0,
+                },
+              }, [
+                h('span', {
+                  key: 't',
+                  style: css.muted,
+                }, formatJournalTs(r.ts)),
+                onDelete && r.id != null
+                  ? h('button', {
+                    key: 'del',
+                    type: 'button',
+                    style: {
+                      ...css.btnGhost,
+                      ...css.danger,
+                      fontSize: 11,
+                      padding: '1px 6px',
+                    },
+                    disabled: deletingId === String(r.id),
+                    onClick: (e) => {
+                      e.stopPropagation()
+                      onDelete(r)
+                    },
+                  }, deletingId === String(r.id) ? '删除中…' : '删除')
+                  : null,
+              ]),
+            ]),
+            h('div', {
+              key: 'body',
+              style: { ...css.bodyText, color: 'var(--dsw-alias-label-secondary)' },
+            }, journalEntryBody(r)),
+          ]),
+        ])),
+      ])
+    }
+
+    function JournalView({ focusSymbol }) {
       const [rows, setRows] = useState([])
+      const [dossiers, setDossiers] = useState([])
+      const [nameBySymbol, setNameBySymbol] = useState({})
+      const [expanded, setExpanded] = useState({})
       const [error, setError] = useState('')
+      const [pickSymbol, setPickSymbol] = useState('')
       const [text, setText] = useState('')
       const [busy, setBusy] = useState(false)
+      const [deletingId, setDeletingId] = useState('')
 
       const load = useCallback(async () => {
         try {
-          const q = new URLSearchParams({ limit: '120' })
-          if (symbolFilter) q.set('symbol', symbolFilter)
-          const data = await api('/api/journal?' + q.toString())
+          const [data, list] = await Promise.all([
+            api('/api/journal?' + new URLSearchParams({ limit: '500' }).toString()),
+            api('/api/list').catch(() => null),
+          ])
+          const names = {}
+          const opts = []
+          for (const r of (list && list.rows) || []) {
+            if (!r || !r.symbol) continue
+            const sym = String(r.symbol).toUpperCase()
+            names[sym] = r.name || ''
+            opts.push({
+              symbol: sym,
+              name: r.name || '',
+              label: r.name ? r.name + ' / ' + sym : sym,
+            })
+          }
+          opts.sort((a, b) => a.label.localeCompare(b.label, 'zh'))
+          setNameBySymbol(names)
+          setDossiers(opts)
           setRows(data.rows || [])
           setError('')
         } catch (err) {
           setError(err.message || String(err))
         }
-      }, [symbolFilter])
+      }, [])
 
       useEffect(() => { load() }, [load])
 
+      useEffect(() => {
+        const focus = focusSymbol ? String(focusSymbol).toUpperCase() : ''
+        if (focus) {
+          setExpanded((prev) => ({ ...prev, [focus]: true }))
+          setPickSymbol((prev) => prev || focus)
+        }
+      }, [focusSymbol])
+
+      const tree = buildJournalTree(rows, nameBySymbol)
+
+      function toggleGroup(key) {
+        setExpanded((prev) => ({ ...prev, [key]: !prev[key] }))
+      }
+
+      async function deleteEntry(row) {
+        if (!row || row.id == null) return
+        const title = journalEntryTitle(row)
+        const when = formatJournalTs(row.ts)
+        if (!window.confirm('删除这条流水？\n' + title + (when ? ' · ' + when : '') + '\n（不会删除档案）')) {
+          return
+        }
+        setDeletingId(String(row.id))
+        try {
+          await api('/api/journal/delete', {
+            method: 'POST',
+            body: JSON.stringify({ id: row.id }),
+          })
+          setError('')
+          await load()
+        } catch (err) {
+          setError(err.message || String(err))
+        } finally {
+          setDeletingId('')
+        }
+      }
+
       async function appendNote(e) {
         e.preventDefault()
-        if (!text.trim()) return
+        const symbol = String(pickSymbol || '').trim().toUpperCase()
+        if (!symbol) {
+          setError('请先选择要记入的档案')
+          return
+        }
+        if (!text.trim()) {
+          setError('请填写流水内容')
+          return
+        }
         setBusy(true)
         try {
           await api('/api/journal', {
             method: 'POST',
             body: JSON.stringify({
               text: text.trim(),
-              symbol: symbolFilter || undefined,
+              symbol,
               kind: 'note',
             }),
           })
           setText('')
+          setExpanded((prev) => ({ ...prev, [symbol]: true }))
+          setError('')
           await load()
         } catch (err) {
           setError(err.message || String(err))
@@ -1737,50 +2003,44 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const selectStyle = {
+        ...css.input,
+        width: 'auto',
+        minWidth: 160,
+        maxWidth: 240,
+        flex: '0 1 240px',
+      }
+
       return h('div', null, [
-        h('div', {
-          key: 'banner',
-          style: {
-            ...css.card,
-            marginBottom: 12,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 8,
-            padding: '10px 12px',
-          },
-        }, [
-          h('div', { key: 'l', style: { fontSize: 13 } },
-            symbolFilter
-              ? ('正在查看 ' + symbolFilter + ' 的流水')
-              : '正在查看全部流水（工作台未选中档案）'),
-          h('div', { key: 'r', style: { display: 'flex', gap: 6 } }, [
-            symbolFilter
-              ? h('button', {
-                key: 'all',
-                type: 'button',
-                style: css.btn,
-                onClick: () => onClearFilter && onClearFilter(),
-              }, '看全部')
-              : h('button', {
-                key: 'ws',
-                type: 'button',
-                style: css.btn,
-                onClick: () => onGoWorkspace && onGoWorkspace(),
-              }, '去工作台选档案'),
-          ]),
-        ]),
         h('form', {
           key: 'form',
           onSubmit: appendNote,
-          style: { display: 'flex', gap: 8, marginBottom: 12 },
+          style: {
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 8,
+            marginBottom: 12,
+            alignItems: 'center',
+          },
         }, [
+          h('select', {
+            key: 'sym',
+            style: selectStyle,
+            value: pickSymbol,
+            onChange: (e) => setPickSymbol(e.target.value),
+          }, [
+            h('option', { key: '_', value: '' }, '选择档案'),
+            ...dossiers.map((d) => h('option', {
+              key: d.symbol,
+              value: d.symbol,
+            }, d.label)),
+          ]),
           h('input', {
             key: 'text',
-            style: css.input,
-            placeholder: symbolFilter
-              ? ('给 ' + symbolFilter + ' 追加一条流水备注')
-              : '追加一条流水备注（未选档案则不绑定标的）',
+            style: { ...css.input, flex: '1 1 200px', minWidth: 160 },
+            placeholder: pickSymbol
+              ? ('给 ' + pickSymbol + ' 记一条流水')
+              : '先选择档案，再输入流水内容',
             value: text,
             onChange: (e) => setText(e.target.value),
           }),
@@ -1788,28 +2048,82 @@ window.__ModuleLoader__.load({
             key: 'go',
             type: 'submit',
             style: css.btnPrimary,
-            disabled: busy,
+            disabled: busy || !pickSymbol || !text.trim(),
           }, '记入'),
         ]),
         error ? h('div', { key: 'e', style: { ...css.danger, marginBottom: 8 } }, error) : null,
-        rows.length === 0
+        tree.length === 0
           ? h('div', { key: 'empty', style: css.empty }, '还没有流水。')
-          : rows.map((r, i) => h('div', {
-            key: String(r.ts) + '-' + i,
-            style: { ...css.card, marginBottom: 8 },
-          }, [
-            h('div', {
-              key: 'top',
-              style: { display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 4 },
-            }, [
-              h('span', { key: 'a', style: { fontSize: 13, fontWeight: 650 } },
-                [r.action, r.trade, r.symbol].filter(Boolean).join(' · ') || 'note'),
-              h('span', { key: 't', style: css.muted },
-                r.ts ? String(r.ts).replace('T', ' ').slice(0, 19) : ''),
-            ]),
-            h('div', { key: 'reason', style: css.bodyText },
-              r.reason || r.text || JSON.stringify(r)),
-          ])),
+          : h('div', { key: 'tree', style: { display: 'grid', gap: 8 } },
+            tree.map((group) => {
+              const open = !!expanded[group.key]
+              return h('div', {
+                key: group.key,
+                style: css.card,
+              }, [
+                h('button', {
+                  key: 'head',
+                  type: 'button',
+                  onClick: () => toggleGroup(group.key),
+                  style: {
+                    appearance: 'none',
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'inherit',
+                    width: '100%',
+                    padding: 0,
+                    margin: 0,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    textAlign: 'left',
+                  },
+                }, [
+                  h('span', {
+                    key: 'chev',
+                    style: {
+                      ...css.muted,
+                      width: 14,
+                      flexShrink: 0,
+                      fontSize: 12,
+                    },
+                  }, open ? '▾' : '▸'),
+                  h('div', {
+                    key: 'meta',
+                    style: { flex: 1, minWidth: 0 },
+                  }, [
+                    h('div', {
+                      key: 'title',
+                      style: {
+                        fontSize: 14,
+                        fontWeight: 650,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      },
+                    }, group.label),
+                    h('div', {
+                      key: 'sub',
+                      style: { ...css.muted, marginTop: 2 },
+                    }, [
+                      group.count + ' 条',
+                      group.latestTs
+                        ? ' · 最近 ' + formatJournalTs(group.latestTs)
+                        : '',
+                    ].join('')),
+                  ]),
+                ]),
+                open
+                  ? h(JournalTimeline, {
+                    key: 'tl',
+                    entries: group.entries,
+                    onDelete: deleteEntry,
+                    deletingId,
+                  })
+                  : null,
+              ])
+            })),
       ])
     }
 
@@ -3028,9 +3342,7 @@ window.__ModuleLoader__.load({
           }) : null,
           tab === 'journal' ? h(JournalView, {
             key: 'j',
-            symbolFilter: selected || '',
-            onClearFilter: () => setSelected(''),
-            onGoWorkspace: () => setTab('dossiers'),
+            focusSymbol: selected || '',
           }) : null,
           tab === 'notes' ? h(NotesView, { key: 'notes' }) : null,
         ]),
