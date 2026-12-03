@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   id: 'dsh-stock-os',
   factory(require) {
     const React = require('react')
-    const { useState, useEffect, useCallback, createElement: h, Fragment } = React
+    const { useState, useEffect, useCallback, useRef, createElement: h, Fragment } = React
 
     const NS = 'stock-os'
     const PANEL_ID = 'stock-os'
@@ -591,6 +591,92 @@ window.__ModuleLoader__.load({
         // ignore
       }
       return null
+    }
+
+    function ctxService(ctx, name) {
+      try {
+        if (ctx && typeof ctx.get === 'function') {
+          const service = ctx.get(name)
+          if (service) return service
+        }
+      } catch {
+        // not available
+      }
+      try {
+        if (ctx && ctx[name]) return ctx[name]
+      } catch {
+        // ignore
+      }
+      return null
+    }
+
+    /** Current main-view conversation SessionId, if any. */
+    function currentMainSessionId(ctx) {
+      const sessions = ctxService(ctx, 'sessions')
+      if (!sessions || !sessions.list || typeof sessions.list.getSnapshot !== 'function') return null
+      try {
+        const byId = sessions.list.getSnapshot().byId || {}
+        const hit = Object.values(byId).find((s) => ((s && s.retainedBy && s.retainedBy.mainView) || 0) > 0)
+        return (hit && hit.id) || null
+      } catch {
+        return null
+      }
+    }
+
+    /**
+     * Put prompt into the current conversation draft when one exists;
+     * otherwise open a new session. Returns 'current' | 'new' | 'clipboard'.
+     */
+    function sendPromptToChat(ctx, prompt, { forceNew = false } = {}) {
+      const nav = workspaceNav(ctx)
+      const sessions = ctxService(ctx, 'sessions')
+      const conversation = ctxService(ctx, 'conversation')
+      const layout = ctxService(ctx, 'layout')
+      const currentId = forceNew ? null : currentMainSessionId(ctx)
+
+      if (currentId && sessions && conversation && conversation.input
+        && typeof conversation.input.requestDraftInitialization === 'function'
+        && typeof sessions.binding === 'function') {
+        try {
+          const binding = sessions.binding(currentId)
+          if (binding) {
+            const result = conversation.input.requestDraftInitialization(binding, {
+              prompt,
+              whenDraftExists: 'replace',
+            })
+            if (result !== 'blocked') {
+              try {
+                if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(null)
+              } catch {
+                // stay on current panel
+              }
+              try {
+                if (nav && typeof nav.openSession === 'function') nav.openSession(currentId)
+              } catch {
+                // draft already written
+              }
+              return 'current'
+            }
+          }
+        } catch {
+          // fall through to new session
+        }
+      }
+
+      try {
+        if (nav && typeof nav.startSession === 'function') {
+          nav.startSession(undefined, { prompt, whenDraftExists: 'replace' })
+          return 'new'
+        }
+        throw new Error('当前客户端不支持直接新建会话，提示词已复制到剪贴板')
+      } catch (err) {
+        try {
+          if (navigator.clipboard) navigator.clipboard.writeText(prompt)
+        } catch {
+          // ignore
+        }
+        throw err
+      }
     }
 
     function StartResearch({ ctx }) {
@@ -1739,6 +1825,1032 @@ window.__ModuleLoader__.load({
         .replace(/\{\{years\}\}/g, years != null && years !== '' ? String(years) : '8')
     }
 
+    const PIE_COLORS = [
+      '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6',
+      '#06B6D4', '#F97316', '#84CC16', '#EC4899', '#64748B',
+    ]
+
+    function newPortfolioItemId() {
+      return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+    }
+
+    function localDateKey(date = new Date()) {
+      const d = date instanceof Date ? date : new Date(date)
+      if (Number.isNaN(d.getTime())) return ''
+      const y = d.getFullYear()
+      const m = String(d.getMonth() + 1).padStart(2, '0')
+      const day = String(d.getDate()).padStart(2, '0')
+      return y + '-' + m + '-' + day
+    }
+
+    function shiftMonth(year, month, delta) {
+      const d = new Date(year, month - 1 + delta, 1)
+      return { year: d.getFullYear(), month: d.getMonth() + 1 }
+    }
+
+    function blankPortfolioItem(taxonomy) {
+      const major = (taxonomy && taxonomy[0]) || { id: 'other', children: [{ id: 'other.misc' }] }
+      const child = (major.children && major.children[0]) || { id: major.id }
+      return {
+        id: newPortfolioItemId(),
+        category: child.id,
+        name: '',
+        symbol: '',
+        amount: '',
+        note: '',
+      }
+    }
+
+    function rowsFromPortfolio(portfolio, taxonomy) {
+      const rows = ((portfolio && portfolio.items) || []).map((it) => ({
+        id: it.id || newPortfolioItemId(),
+        category: it.category || 'other.misc',
+        name: it.name || '',
+        symbol: it.symbol || '',
+        amount: it.amount == null || it.amount === '' ? '' : String(it.amount),
+        note: it.note || '',
+      }))
+      return rows.length ? rows : [blankPortfolioItem(taxonomy || [])]
+    }
+
+    function PortfolioCalendar({
+      year, month, savedSet, selected, rangeStart, rangeEnd,
+      mode = 'single', hint, onSelect, onMonthChange,
+    }) {
+      const today = localDateKey()
+      const first = new Date(year, month - 1, 1)
+      const startPad = (first.getDay() + 6) % 7 // Monday-first
+      const daysInMonth = new Date(year, month, 0).getDate()
+      const cells = []
+      for (let i = 0; i < startPad; i++) cells.push(null)
+      for (let d = 1; d <= daysInMonth; d++) cells.push(d)
+      while (cells.length % 7 !== 0) cells.push(null)
+
+      const lo = rangeStart && rangeEnd
+        ? (rangeStart <= rangeEnd ? rangeStart : rangeEnd)
+        : (rangeStart || '')
+      const hi = rangeStart && rangeEnd
+        ? (rangeStart <= rangeEnd ? rangeEnd : rangeStart)
+        : (rangeStart || '')
+
+      const cellStyle = (day) => {
+        if (!day) return { height: 30 }
+        const key = year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0')
+        const saved = savedSet.has(key)
+        const isEndpoint = mode === 'range'
+          ? (key === rangeStart || key === rangeEnd)
+          : selected === key
+        const inRange = mode === 'range' && lo && hi && key >= lo && key <= hi
+        const isToday = today === key
+        return {
+          height: 30,
+          borderRadius: 6,
+          border: isEndpoint
+            ? '1px solid var(--dsw-alias-brand-primary)'
+            : isToday
+              ? '0.5px solid var(--dsw-alias-border-l2)'
+              : '0.5px solid transparent',
+          background: isEndpoint
+            ? 'var(--dsw-alias-interactive-bg-active)'
+            : inRange && saved
+              ? 'color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent)'
+              : saved
+                ? 'var(--dsw-alias-bg-layer-2)'
+                : 'transparent',
+          color: saved
+            ? 'var(--dsw-alias-label-primary)'
+            : 'var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary))',
+          opacity: saved ? 1 : 0.38,
+          fontSize: 12,
+          fontWeight: isEndpoint || isToday ? 650 : 500,
+          cursor: saved ? 'pointer' : 'not-allowed',
+        }
+      }
+
+      return h('div', { style: { display: 'grid', gap: 8 } }, [
+        h('div', {
+          key: 'nav',
+          style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+        }, [
+          h('button', {
+            key: 'prev',
+            type: 'button',
+            style: css.btnGhost,
+            onClick: () => onMonthChange(shiftMonth(year, month, -1)),
+          }, '‹'),
+          h('div', { key: 'label', style: { fontSize: 13, fontWeight: 650 } },
+            year + '年' + month + '月'),
+          h('button', {
+            key: 'next',
+            type: 'button',
+            style: css.btnGhost,
+            onClick: () => onMonthChange(shiftMonth(year, month, 1)),
+          }, '›'),
+        ]),
+        h('div', {
+          key: 'dow',
+          style: { display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2, textAlign: 'center' },
+        }, ['一', '二', '三', '四', '五', '六', '日'].map((d) => h('div', {
+          key: d,
+          style: { ...css.muted, fontSize: 11, padding: '2px 0' },
+        }, d))),
+        h('div', {
+          key: 'grid',
+          style: { display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2 },
+        }, cells.map((day, i) => {
+          if (!day) return h('div', { key: 'e' + i, style: { height: 30 } })
+          const key = year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0')
+          const saved = savedSet.has(key)
+          return h('button', {
+            key,
+            type: 'button',
+            disabled: !saved,
+            style: cellStyle(day),
+            title: saved
+              ? (mode === 'range' ? ('选择 ' + key) : ('查看 ' + key))
+              : (key + ' 无记录'),
+            onClick: () => { if (saved) onSelect(key) },
+          }, day)
+        })),
+        hint
+          ? h('div', { key: 'hint', style: { ...css.muted, fontSize: 11, lineHeight: 1.45 } }, hint)
+          : null,
+      ])
+    }
+
+    function ExportRangePopover({
+      open, anchorRef, savedSet, historyCount, from, to, busy, error, onClose, onChange, onConfirm,
+    }) {
+      const popRef = useRef(null)
+      const now = new Date()
+      const [year, setYear] = useState(now.getFullYear())
+      const [month, setMonth] = useState(now.getMonth() + 1)
+
+      useEffect(() => {
+        if (!open) return undefined
+        const seed = from || to || localDateKey()
+        const parts = String(seed).split('-').map(Number)
+        if (parts[0] && parts[1]) {
+          setYear(parts[0])
+          setMonth(parts[1])
+        }
+        const onDoc = (e) => {
+          const pop = popRef.current
+          const anchor = anchorRef && anchorRef.current
+          if (pop && pop.contains(e.target)) return
+          if (anchor && anchor.contains(e.target)) return
+          onClose && onClose()
+        }
+        const onKey = (e) => { if (e.key === 'Escape') onClose && onClose() }
+        document.addEventListener('mousedown', onDoc)
+        document.addEventListener('keydown', onKey)
+        return () => {
+          document.removeEventListener('mousedown', onDoc)
+          document.removeEventListener('keydown', onKey)
+        }
+      }, [open, from, to, anchorRef, onClose])
+
+      if (!open) return null
+
+      const ready = Boolean(from && to)
+      const label = ready
+        ? (from === to ? from : (from + ' ~ ' + to))
+        : (from ? (from + ' ~ …') : '先点有数据的日期')
+
+      function pickDay(key) {
+        if (!savedSet.has(key)) return
+        if (!from || (from && to)) {
+          onChange(key, key)
+          return
+        }
+        if (key < from) onChange(key, from)
+        else onChange(from, key)
+      }
+
+      return h('div', {
+        ref: popRef,
+        style: {
+          position: 'absolute',
+          top: 'calc(100% + 8px)',
+          right: 0,
+          zIndex: 40,
+          width: 300,
+          ...css.card,
+          boxShadow: '0 10px 28px color-mix(in srgb, #000 18%, transparent)',
+          padding: 12,
+        },
+      }, [
+        h('div', {
+          key: 'head',
+          style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+        }, [
+          h('div', { key: 't', style: { fontSize: 13, fontWeight: 650 } }, '选择导出时间范围'),
+          h('button', {
+            key: 'x',
+            type: 'button',
+            style: css.btnGhost,
+            onClick: onClose,
+          }, '关闭'),
+        ]),
+        h(PortfolioCalendar, {
+          key: 'cal',
+          year,
+          month,
+          savedSet,
+          mode: 'range',
+          rangeStart: from,
+          rangeEnd: to,
+          onSelect: pickDay,
+          onMonthChange: ({ year: y, month: m }) => {
+            setYear(y)
+            setMonth(m)
+          },
+          hint: '有记录可点；无保存已置灰。已记录 '
+            + (historyCount != null ? historyCount : savedSet.size)
+            + ' 天。起止可同一天，点两次不同日期形成区间。',
+        }),
+        h('div', {
+          key: 'sel',
+          style: { ...css.muted, marginTop: 4, fontSize: 12 },
+        }, '已选：' + label),
+        error ? h('div', {
+          key: 'err',
+          style: { ...css.danger, marginTop: 6, fontSize: 12 },
+        }, error) : null,
+        h('div', {
+          key: 'actions',
+          style: { display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 },
+        }, [
+          h('button', {
+            key: 'cancel',
+            type: 'button',
+            style: css.btn,
+            onClick: onClose,
+          }, '取消'),
+          h('button', {
+            key: 'ok',
+            type: 'button',
+            style: css.btnPrimary,
+            disabled: busy || !ready || savedSet.size === 0,
+            onClick: onConfirm,
+          }, busy ? '导出中…' : '确定导出'),
+        ]),
+      ])
+    }
+
+    function formatMoney(n) {
+      const num = Number(n)
+      if (!Number.isFinite(num)) return '—'
+      return num.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+    }
+
+    function portfolioMajorOf(taxonomy, categoryId) {
+      const id = String(categoryId || '')
+      const majorId = id.includes('.') ? id.split('.')[0] : id
+      return (taxonomy || []).find((m) => m.id === majorId) || (taxonomy && taxonomy[0]) || null
+    }
+
+    function summarizeLocalPortfolio(items, currency, taxonomy) {
+      const rows = (items || []).map((it) => ({
+        ...it,
+        amount: Number(it.amount) || 0,
+      }))
+      const total = rows.reduce((s, it) => s + it.amount, 0)
+      const byMajor = new Map()
+      for (const it of rows) {
+        if (it.amount <= 0) continue
+        const major = portfolioMajorOf(taxonomy, it.category)
+        const majorId = (major && major.id) || String(it.category || 'other').split('.')[0]
+        const label = (major && major.label) || majorId
+        const prev = byMajor.get(majorId) || { id: majorId, label, amount: 0 }
+        prev.amount += it.amount
+        byMajor.set(majorId, prev)
+      }
+      const slices = [...byMajor.values()]
+        .filter((r) => r.amount > 0)
+        .sort((a, b) => b.amount - a.amount)
+        .map((r) => ({
+          ...r,
+          share: total > 0 ? r.amount / total : 0,
+        }))
+      return { currency: currency || 'CNY', total, slices, itemCount: rows.filter((r) => r.name || r.symbol || r.amount > 0).length }
+    }
+
+    function buildLocalChatPrompt(items, currency, taxonomy) {
+      const summary = (() => {
+        const rows = (items || []).map((it) => {
+          const major = portfolioMajorOf(taxonomy, it.category)
+          const child = major && (major.children || []).find((c) => c.id === it.category)
+          return {
+            ...it,
+            amount: Number(it.amount) || 0,
+            majorLabel: (major && major.label) || '其他',
+            categoryLabel: (child && child.label) || it.category || '未分类',
+            bucket: (major && major.bucket) || '其他',
+          }
+        }).filter((it) => it.name || it.symbol || it.amount > 0)
+        const total = rows.reduce((s, it) => s + it.amount, 0)
+        const byMajor = new Map()
+        const byBucket = new Map()
+        for (const it of rows) {
+          const add = (map, key, label) => {
+            const prev = map.get(key) || { label, amount: 0, count: 0 }
+            prev.amount += it.amount
+            prev.count += 1
+            map.set(key, prev)
+          }
+          add(byMajor, it.majorLabel, it.majorLabel)
+          add(byBucket, it.bucket, it.bucket)
+        }
+        return { rows, total, byMajor: [...byMajor.values()], byBucket: [...byBucket.values()] }
+      })()
+      const fmt = formatMoney
+      const pct = (amount) => summary.total > 0 ? ((amount / summary.total) * 100).toFixed(1) + '%' : '0%'
+      const lines = [
+        '请分析我的投资组合配置（用户手工维护的资产配置页，与档案工作台/持仓档案无关，请勿调用 stock_os 去改档案）：',
+        '',
+        '币种：' + (currency || 'CNY'),
+        '总市值/金额：' + fmt(summary.total),
+        '明细条数：' + summary.rows.length,
+        '',
+        '按大类：',
+      ]
+      if (!summary.byMajor.length) lines.push('- （暂无条目）')
+      else {
+        for (const row of summary.byMajor.sort((a, b) => b.amount - a.amount)) {
+          lines.push('- ' + row.label + '：' + fmt(row.amount) + '（' + pct(row.amount) + '，' + row.count + ' 条）')
+        }
+      }
+      lines.push('', '按风险桶：')
+      if (!summary.byBucket.length) lines.push('- （暂无条目）')
+      else {
+        for (const row of summary.byBucket.sort((a, b) => b.amount - a.amount)) {
+          lines.push('- ' + row.label + '：' + fmt(row.amount) + '（' + pct(row.amount) + '）')
+        }
+      }
+      lines.push('', '明细：')
+      if (!summary.rows.length) lines.push('（空）')
+      else {
+        summary.rows.forEach((it, i) => {
+          const who = [it.name, it.symbol].filter(Boolean).join(' ')
+          const note = it.note ? ' · 备注：' + it.note : ''
+          lines.push(
+            (i + 1) + '. [' + it.majorLabel + '/' + it.categoryLabel + '] '
+            + (who || '未命名') + ' · ' + fmt(it.amount) + '（' + pct(it.amount) + '）' + note,
+          )
+        })
+      }
+      lines.push(
+        '',
+        '请从以下方面点评，并给出可执行的调整建议（不要假设我有未列出的仓位）：',
+        '1) 大类集中度与风险桶结构是否合理',
+        '2) 单一品种/单一品类是否过重',
+        '3) 流动性、久期与保本资产是否够用',
+        '4) 抗通胀/避险敞口是否缺失或过量',
+        '5) 按我的现状给一版更均衡的目标比例区间（说明假设）',
+      )
+      return lines.join('\n')
+    }
+
+    function portfolioToCsvLocal(items, currency, taxonomy) {
+      const rows = (items || []).map((it) => {
+        const major = portfolioMajorOf(taxonomy, it.category)
+        const child = major && (major.children || []).find((c) => c.id === it.category)
+        return {
+          majorLabel: (major && major.label) || '',
+          categoryLabel: (child && child.label) || it.category || '',
+          bucket: (major && major.bucket) || '',
+          name: it.name || '',
+          symbol: it.symbol || '',
+          amount: Number(it.amount) || 0,
+          note: it.note || '',
+        }
+      })
+      const total = rows.reduce((s, r) => s + r.amount, 0)
+      const esc = (v) => {
+        const s = String(v == null ? '' : v)
+        return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
+      }
+      const lines = [['大类', '细分品类', '风险桶', '名称', '代码', '金额', '占比%', '币种', '备注'].join(',')]
+      for (const r of rows) {
+        lines.push([
+          r.majorLabel, r.categoryLabel, r.bucket, r.name, r.symbol, r.amount,
+          total > 0 ? ((r.amount / total) * 100).toFixed(2) : '0.00',
+          currency || 'CNY', r.note,
+        ].map(esc).join(','))
+      }
+      lines.push(['合计', '', '', '', '', total, total > 0 ? '100.00' : '0.00', currency || 'CNY', ''].map(esc).join(','))
+      return '\uFEFF' + lines.join('\r\n')
+    }
+
+    function PieChart({ slices, size = 220 }) {
+      const data = (slices || []).filter((s) => s.amount > 0)
+      const total = data.reduce((s, x) => s + x.amount, 0)
+      if (!data.length || total <= 0) {
+        return h('div', {
+          style: {
+            ...css.empty,
+            width: size,
+            height: size,
+            boxSizing: 'border-box',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            margin: '0 auto',
+          },
+        }, '填写金额后显示占比饼图')
+      }
+      const r = size / 2
+      const inner = r * 0.58
+      let angle = -Math.PI / 2
+      const paths = data.length === 1
+        ? [h('circle', {
+          key: data[0].id || 'only',
+          cx: r,
+          cy: r,
+          r,
+          fill: PIE_COLORS[0],
+        })]
+        : data.map((slice, i) => {
+          const sweep = (slice.amount / total) * Math.PI * 2
+          const start = angle
+          const end = angle + sweep
+          angle = end
+          const x1 = r + r * Math.cos(start)
+          const y1 = r + r * Math.sin(start)
+          const x2 = r + r * Math.cos(end)
+          const y2 = r + r * Math.sin(end)
+          const large = sweep > Math.PI ? 1 : 0
+          const d = [
+            'M', r, r,
+            'L', x1, y1,
+            'A', r, r, 0, large, 1, x2, y2,
+            'Z',
+          ].join(' ')
+          return h('path', {
+            key: slice.id || i,
+            d,
+            fill: PIE_COLORS[i % PIE_COLORS.length],
+            stroke: 'var(--dsw-alias-bg-layer-1)',
+            strokeWidth: 1.5,
+          })
+        })
+      return h('div', { style: { position: 'relative', width: size, height: size, margin: '0 auto' } }, [
+        h('svg', {
+          key: 'svg',
+          width: size,
+          height: size,
+          viewBox: '0 0 ' + size + ' ' + size,
+          role: 'img',
+          'aria-label': '投资组合占比',
+        }, paths),
+        h('div', {
+          key: 'hole',
+          style: {
+            position: 'absolute',
+            left: (size - inner * 2) / 2,
+            top: (size - inner * 2) / 2,
+            width: inner * 2,
+            height: inner * 2,
+            borderRadius: '50%',
+            background: 'var(--dsw-alias-bg-layer-1)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+          },
+        }, [
+          h('div', { key: 'l', style: { ...css.muted, fontSize: 11 } }, '合计'),
+          h('div', {
+            key: 'v',
+            style: { fontSize: 13, fontWeight: 650, textAlign: 'center', padding: '0 8px', wordBreak: 'break-all' },
+          }, formatMoney(total)),
+        ]),
+      ])
+    }
+
+    function PortfolioView({ ctx }) {
+      const todayKey = localDateKey()
+      const [taxonomy, setTaxonomy] = useState([])
+      const [items, setItems] = useState([])
+      const [currency, setCurrency] = useState('CNY')
+      const [error, setError] = useState('')
+      const [status, setStatus] = useState('')
+      const [busy, setBusy] = useState(false)
+      const [dirty, setDirty] = useState(false)
+      const [loaded, setLoaded] = useState(false)
+      const [pieMode, setPieMode] = useState('major')
+      const [historyDates, setHistoryDates] = useState([])
+      const [exportFrom, setExportFrom] = useState('')
+      const [exportTo, setExportTo] = useState('')
+      const [exportOpen, setExportOpen] = useState(false)
+      const [exportError, setExportError] = useState('')
+      const exportBtnRef = useRef(null)
+
+      function applyLoaded(data) {
+        if (data.taxonomy) setTaxonomy(data.taxonomy)
+        setHistoryDates(data.historyDates || [])
+        setCurrency((data.portfolio && data.portfolio.currency) || 'CNY')
+        setItems(rowsFromPortfolio(data.portfolio, data.taxonomy))
+        setDirty(false)
+        setError('')
+        setStatus(data.portfolio && data.portfolio.updatedAt
+          ? '当前组合 · 上次保存 ' + String(data.portfolio.updatedAt).replace('T', ' ').slice(0, 19)
+          : '空白组合，自行填写后保存')
+        setLoaded(true)
+      }
+
+      const load = useCallback(async () => {
+        try {
+          const data = await api('/api/portfolio')
+          applyLoaded(data)
+        } catch (err) {
+          setError(err.message || String(err))
+        }
+      }, [])
+
+      useEffect(() => { load() }, [load])
+
+      function patchItem(id, patch) {
+        setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch } : it)))
+        setDirty(true)
+        setStatus('有未保存更改')
+      }
+
+      function changeMajor(id, majorId) {
+        const major = (taxonomy || []).find((m) => m.id === majorId)
+        const first = major && major.children && major.children[0]
+        patchItem(id, { category: (first && first.id) || majorId })
+      }
+
+      function addItem() {
+        setItems((prev) => prev.concat([blankPortfolioItem(taxonomy)]))
+        setDirty(true)
+        setStatus('有未保存更改')
+      }
+
+      function removeItem(id) {
+        setItems((prev) => {
+          const next = prev.filter((it) => it.id !== id)
+          return next.length ? next : [blankPortfolioItem(taxonomy)]
+        })
+        setDirty(true)
+        setStatus('有未保存更改')
+      }
+
+      async function save() {
+        setBusy(true)
+        setError('')
+        try {
+          const payload = {
+            currency: currency.trim().toUpperCase() || 'CNY',
+            items: items.map((it) => ({
+              id: it.id,
+              category: it.category,
+              name: it.name,
+              symbol: it.symbol,
+              amount: Number(it.amount) || 0,
+              note: it.note,
+            })),
+          }
+          const data = await api('/api/portfolio', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          })
+          setHistoryDates(data.historyDates || [])
+          setItems(rowsFromPortfolio(data.portfolio, taxonomy))
+          setCurrency((data.portfolio && data.portfolio.currency) || payload.currency)
+          setDirty(false)
+          setStatus('已保存到今天 ' + todayKey + ' · '
+            + String((data.portfolio && data.portfolio.updatedAt) || '').replace('T', ' ').slice(0, 19))
+        } catch (err) {
+          setError(err.message || String(err))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      function analyzeInChat() {
+        const prompt = buildLocalChatPrompt(items, currency, taxonomy)
+        setError('')
+        try {
+          const mode = sendPromptToChat(ctx, prompt, { forceNew: false })
+          setStatus(mode === 'current'
+            ? '已写入当前对话草稿，可直接发送'
+            : '已开新对话并填入组合分析提示词')
+        } catch (err) {
+          setError(err.message || String(err))
+        }
+      }
+
+      function openExportPopover() {
+        const dates = new Set(historyDates || [])
+        setExportError('')
+        if (!exportFrom && !exportTo) {
+          const seed = dates.has(todayKey)
+            ? todayKey
+            : (historyDates[historyDates.length - 1] || '')
+          if (seed) {
+            setExportFrom(seed)
+            setExportTo(seed)
+          }
+        }
+        setExportOpen((v) => !v)
+      }
+
+      async function exportExcelRange() {
+        const dates = new Set(historyDates || [])
+        const from = (exportFrom || '').trim()
+        const to = (exportTo || '').trim()
+        if (!from || !to) {
+          setExportError('请选择有数据的起止日期')
+          return
+        }
+        if (!dates.has(from) || !dates.has(to)) {
+          setExportError('起止日期都必须是有历史数据的日期')
+          return
+        }
+        setBusy(true)
+        setExportError('')
+        setError('')
+        try {
+          const qs = new URLSearchParams()
+          qs.set('from', from)
+          qs.set('to', to)
+          const res = await fetch(API + '/api/portfolio/export?' + qs.toString(), {
+            credentials: 'same-origin',
+          })
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}))
+            throw new Error(data.error || ('HTTP ' + res.status))
+          }
+          const blob = await res.blob()
+          const url = URL.createObjectURL(blob)
+          const a = document.createElement('a')
+          a.href = url
+          a.download = '投资组合-' + from + '_' + to + '.csv'
+          document.body.appendChild(a)
+          a.click()
+          a.remove()
+          URL.revokeObjectURL(url)
+          setStatus('已导出 ' + (from === to ? from : (from + ' ~ ' + to)))
+          setExportOpen(false)
+        } catch (err) {
+          setExportError(err.message || String(err))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function importFromFile(file) {
+        if (!file) return
+        setError('')
+        setBusy(true)
+        try {
+          const text = await file.text()
+          const data = await api('/api/portfolio/import', {
+            method: 'POST',
+            body: JSON.stringify({ text }),
+          })
+          setItems(rowsFromPortfolio(data.portfolio, taxonomy))
+          setCurrency((data.portfolio && data.portfolio.currency) || currency || 'CNY')
+          setDirty(true)
+          setStatus('已导入 ' + ((data.portfolio && data.portfolio.items) || []).length
+            + ' 条（尚未保存，确认后点保存写入今天）')
+        } catch (err) {
+          setError(err.message || String(err))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      function pickImportFile() {
+        const input = document.createElement('input')
+        input.type = 'file'
+        input.accept = '.csv,.json,text/csv,application/json'
+        input.onchange = () => {
+          const file = input.files && input.files[0]
+          if (file) importFromFile(file)
+        }
+        input.click()
+      }
+
+      const savedSet = new Set(historyDates || [])
+      const localSummary = summarizeLocalPortfolio(items, currency, taxonomy)
+      const pieSlices = (() => {
+        if (pieMode === 'item') {
+          return items
+            .map((it) => ({
+              id: it.id,
+              label: it.name || it.symbol || '未命名',
+              amount: Number(it.amount) || 0,
+            }))
+            .filter((s) => s.amount > 0)
+            .sort((a, b) => b.amount - a.amount)
+        }
+        return localSummary.slices.map((s) => ({
+          id: s.id,
+          label: s.label,
+          amount: s.amount,
+          share: s.share,
+        }))
+      })()
+
+      const selectStyle = {
+        ...css.input,
+        padding: '6px 8px',
+        fontSize: 12,
+      }
+
+      return h('div', { style: { display: 'grid', gap: 14 } }, [
+        h('div', {
+          key: 'intro',
+          style: { ...css.card, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' },
+        }, [
+          h('div', { key: 'txt', style: { minWidth: 220, flex: '1 1 280px' } }, [
+            h('div', { key: 't', style: { fontSize: 14, fontWeight: 650 } }, '手工资产配置'),
+            h('div', { key: 's', style: { ...css.muted, marginTop: 4, lineHeight: 1.5 } },
+              '每天保存只留一条历史（当天最后一次）。导出 Excel 可在悬浮日历里选时间范围。「发送到对话分析」有当前对话则接着发，否则开新对话。'),
+            status ? h('div', { key: 'st', style: { ...css.muted, marginTop: 6 } }, status) : null,
+          ]),
+          h('div', { key: 'actions', style: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' } }, [
+            h('label', { key: 'cur', style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 } }, [
+              h('span', { key: 'l', style: css.muted }, '币种'),
+              h('input', {
+                key: 'i',
+                style: { ...css.input, width: 72, padding: '6px 8px' },
+                value: currency,
+                onChange: (e) => {
+                  setCurrency(e.target.value)
+                  setDirty(true)
+                  setStatus('有未保存更改')
+                },
+              }),
+            ]),
+            h('button', {
+              key: 'save',
+              type: 'button',
+              style: css.btnPrimary,
+              disabled: busy || !loaded,
+              onClick: save,
+            }, busy ? '保存中…' : (dirty ? '保存' : '已保存')),
+            h('button', {
+              key: 'chat',
+              type: 'button',
+              style: css.btn,
+              title: '有当前对话则写入该对话草稿；否则自动开新对话',
+              onClick: analyzeInChat,
+            }, '发送到对话分析'),
+            h('div', {
+              key: 'exportWrap',
+              ref: exportBtnRef,
+              style: { position: 'relative', display: 'inline-flex' },
+            }, [
+              h('button', {
+                key: 'export',
+                type: 'button',
+                style: css.btn,
+                disabled: busy || savedSet.size === 0,
+                title: savedSet.size === 0 ? '暂无历史数据可导出' : '选择时间范围后导出',
+                onClick: openExportPopover,
+              }, '导出 Excel'),
+              h(ExportRangePopover, {
+                key: 'pop',
+                open: exportOpen,
+                anchorRef: exportBtnRef,
+                savedSet,
+                historyCount: historyDates.length || 0,
+                from: exportFrom,
+                to: exportTo,
+                busy,
+                error: exportError,
+                onClose: () => setExportOpen(false),
+                onChange: (from, to) => {
+                  setExportFrom(from)
+                  setExportTo(to)
+                  setExportError('')
+                },
+                onConfirm: exportExcelRange,
+              }),
+            ]),
+            h('button', {
+              key: 'import',
+              type: 'button',
+              style: css.btn,
+              disabled: busy,
+              onClick: pickImportFile,
+            }, '导入'),
+            h('button', {
+              key: 'reload',
+              type: 'button',
+              style: css.btnGhost,
+              disabled: busy,
+              onClick: load,
+            }, '重新加载'),
+          ]),
+        ]),
+        error ? h('div', {
+          key: 'err',
+          style: { ...css.card, ...css.danger },
+        }, error) : null,
+        h('div', {
+          key: 'main',
+          style: {
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+            gap: 14,
+            alignItems: 'stretch',
+            minHeight: 460,
+          },
+        }, [
+          h('div', {
+            key: 'chart',
+            style: {
+              ...css.card,
+              display: 'flex',
+              flexDirection: 'column',
+              minHeight: 460,
+              height: '100%',
+            },
+          }, [
+            h('div', {
+              key: 'head',
+              style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 },
+            }, [
+              h('div', { key: 't', style: { fontSize: 13, fontWeight: 650 } }, '占比饼图'),
+              h('div', { key: 'mode', style: { display: 'flex', gap: 4 } }, [
+                ['major', '按大类'],
+                ['item', '按明细'],
+              ].map(([id, label]) => h('button', {
+                key: id,
+                type: 'button',
+                style: {
+                  ...css.btnGhost,
+                  fontWeight: pieMode === id ? 650 : 500,
+                  color: pieMode === id
+                    ? 'var(--dsw-alias-label-primary)'
+                    : 'var(--dsw-alias-label-secondary)',
+                  borderBottom: pieMode === id
+                    ? '2px solid var(--dsw-alias-brand-primary)'
+                    : '2px solid transparent',
+                  borderRadius: 0,
+                },
+                onClick: () => setPieMode(id),
+              }, label))),
+            ]),
+            h('div', {
+              key: 'pieWrap',
+              style: {
+                flex: 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: 320,
+                padding: '8px 0',
+              },
+            }, h(PieChart, { key: 'pie', slices: pieSlices, size: 320 })),
+            h('div', { key: 'legend', style: { marginTop: 4, display: 'grid', gap: 6 } },
+              pieSlices.length
+                ? pieSlices.map((s, i) => h('div', {
+                  key: s.id || i,
+                  style: {
+                    display: 'grid',
+                    gridTemplateColumns: '10px 1fr auto',
+                    gap: 8,
+                    alignItems: 'center',
+                    fontSize: 12,
+                  },
+                }, [
+                  h('span', {
+                    key: 'c',
+                    style: {
+                      width: 10,
+                      height: 10,
+                      borderRadius: 2,
+                      background: PIE_COLORS[i % PIE_COLORS.length],
+                    },
+                  }),
+                  h('span', { key: 'n', style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+                    s.label),
+                  h('span', { key: 'p', style: css.muted },
+                    formatMoney(s.amount)
+                    + ' · '
+                    + (localSummary.total > 0 ? ((s.amount / localSummary.total) * 100).toFixed(1) : '0.0')
+                    + '%'),
+                ]))
+                : h('div', { key: 'empty', style: css.muted }, '还没有有效金额')),
+            h('div', {
+              key: 'sum',
+              style: { ...css.muted, marginTop: 12, borderTop: '0.5px solid var(--dsw-alias-border-l1)', paddingTop: 10 },
+            },
+            '合计 ' + formatMoney(localSummary.total)
+              + ' ' + (currency || 'CNY')
+              + ' · ' + localSummary.itemCount + ' 条'),
+          ]),
+          h('div', { key: 'table', style: { ...css.card, minHeight: 460, height: '100%' } }, [
+            h('div', {
+              key: 'th',
+              style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+            }, [
+              h('div', { key: 't', style: { fontSize: 13, fontWeight: 650 } }, '持仓明细'),
+              h('button', {
+                key: 'add',
+                type: 'button',
+                style: css.btn,
+                onClick: addItem,
+              }, '添加一行'),
+            ]),
+            h('div', { key: 'rows', style: { display: 'grid', gap: 10 } },
+              items.map((it) => {
+                const major = portfolioMajorOf(taxonomy, it.category)
+                const children = (major && major.children) || []
+                return h('div', {
+                  key: it.id,
+                  style: {
+                    border: '0.5px solid var(--dsw-alias-border-l1)',
+                    borderRadius: 10,
+                    padding: 10,
+                    display: 'grid',
+                    gap: 8,
+                    background: 'var(--dsw-alias-bg-base)',
+                  },
+                }, [
+                  h('div', {
+                    key: 'r1',
+                    style: {
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.2fr) auto',
+                      gap: 8,
+                    },
+                  }, [
+                    h('select', {
+                      key: 'major',
+                      style: selectStyle,
+                      value: (major && major.id) || '',
+                      onChange: (e) => changeMajor(it.id, e.target.value),
+                    }, (taxonomy || []).map((m) => h('option', { key: m.id, value: m.id }, m.label))),
+                    h('select', {
+                      key: 'cat',
+                      style: selectStyle,
+                      value: it.category,
+                      onChange: (e) => patchItem(it.id, { category: e.target.value }),
+                    }, children.map((c) => h('option', { key: c.id, value: c.id }, c.label))),
+                    h('button', {
+                      key: 'del',
+                      type: 'button',
+                      style: { ...css.btnGhost, ...css.danger, padding: '6px 8px' },
+                      onClick: () => removeItem(it.id),
+                      title: '删除此行',
+                    }, '删除'),
+                  ]),
+                  h('div', {
+                    key: 'r2',
+                    style: {
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.9fr)',
+                      gap: 8,
+                    },
+                  }, [
+                    h('input', {
+                      key: 'name',
+                      style: css.input,
+                      placeholder: '名称，如 上证指数 / 余额宝',
+                      value: it.name,
+                      onChange: (e) => patchItem(it.id, { name: e.target.value }),
+                    }),
+                    h('input', {
+                      key: 'symbol',
+                      style: css.input,
+                      placeholder: '代码（可选）',
+                      value: it.symbol,
+                      onChange: (e) => patchItem(it.id, { symbol: e.target.value }),
+                    }),
+                    h('input', {
+                      key: 'amount',
+                      style: css.input,
+                      type: 'number',
+                      min: '0',
+                      step: 'any',
+                      placeholder: '金额',
+                      value: it.amount,
+                      onChange: (e) => patchItem(it.id, { amount: e.target.value }),
+                    }),
+                  ]),
+                  h('input', {
+                    key: 'note',
+                    style: css.input,
+                    placeholder: '备注（可选）',
+                    value: it.note,
+                    onChange: (e) => patchItem(it.id, { note: e.target.value }),
+                  }),
+                ])
+              })),
+          ]),
+        ]),
+      ])
+    }
+
     function LedgerPage({ ctx }) {
       const [tab, setTab] = useState('dossiers')
       const [rows, setRows] = useState([])
@@ -1839,6 +2951,7 @@ window.__ModuleLoader__.load({
         ]),
         h('div', { key: 'tabs', style: css.tabs }, [
           ['dossiers', t('tabDossiers')],
+          ['portfolio', t('tabPortfolio')],
           ['ttm', t('tabTtm')],
           ['playbooks', t('tabPlaybooks')],
           ['prompts', t('tabPrompts')],
@@ -1899,6 +3012,7 @@ window.__ModuleLoader__.load({
               onOpenPrompts: () => setTab('prompts'),
             })),
           ]) : null,
+          tab === 'portfolio' ? h(PortfolioView, { key: 'pf', ctx }) : null,
           tab === 'ttm' ? h(TtmValuation, { key: 'ttm', ctx }) : null,
           tab === 'playbooks' ? h(PlaybooksView, {
             key: 'pb-' + playbookStage,
@@ -2035,7 +3149,7 @@ window.__ModuleLoader__.load({
     }
 
     if (typeof window !== 'undefined' && typeof window.__STOCK_OS_TEST__ === 'function') {
-      window.__STOCK_OS_TEST__({ LedgerPage, DetailPanel, DossierList, StartResearch, TtmValuation, PromptsView })
+      window.__STOCK_OS_TEST__({ LedgerPage, DetailPanel, DossierList, StartResearch, TtmValuation, PromptsView, PortfolioView })
     }
 
     return {
@@ -2049,6 +3163,7 @@ window.__ModuleLoader__.load({
             subtitle: '先看状态，再动手；规则写在交易之前',
             refresh: '刷新',
             tabDossiers: '工作台',
+            tabPortfolio: '投资组合',
             tabTtm: 'TTM估值',
             tabPlaybooks: '手册',
             tabPrompts: '提示词',
@@ -2062,6 +3177,7 @@ window.__ModuleLoader__.load({
             subtitle: 'Status first; rules before trades',
             refresh: 'Refresh',
             tabDossiers: 'Workspace',
+            tabPortfolio: 'Portfolio',
             tabTtm: 'TTM valuation',
             tabPlaybooks: 'Playbooks',
             tabPrompts: 'Prompts',
