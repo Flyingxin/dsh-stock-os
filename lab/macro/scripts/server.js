@@ -15,6 +15,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const pages = path.join(__dirname, '..')
 const root = path.join(__dirname, '..', '..', '..')
 const { readMacroPayload, refreshMacro } = await import(pathToFileURL(path.join(root, 'lib', 'macro.js')).href)
+const { readTreasuryPayload, refreshTreasury } = await import(pathToFileURL(path.join(root, 'lib', 'treasury.js')).href)
 
 const PORT = Number(process.env.MACRO_PORT || 8787)
 const dataDir = process.env.STOCK_OS_DIR || path.join(os.homedir(), '.stock-os')
@@ -48,9 +49,31 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, JSON.stringify(payload), 'application/json; charset=utf-8')
   }
 
+  if (
+    (p === '/api/macro/treasury/refresh' || p === '/api/treasury/refresh') &&
+    (req.method === 'POST' || req.method === 'GET')
+  ) {
+    try {
+      const result = await refreshTreasury(dataDir, { log: (s) => process.stdout.write(s) })
+      return send(res, 200, JSON.stringify(result.payload), 'application/json; charset=utf-8')
+    } catch (e) {
+      return send(res, 500, JSON.stringify({ error: String(e.message || e) }), 'application/json; charset=utf-8')
+    }
+  }
+
+  if (p === '/api/macro/treasury/payload' || p === '/api/treasury/payload') {
+    const payload = readTreasuryPayload(dataDir)
+    if (!payload) {
+      return send(res, 404, JSON.stringify({ error: 'treasury payload missing' }), 'application/json; charset=utf-8')
+    }
+    return send(res, 200, JSON.stringify(payload), 'application/json; charset=utf-8')
+  }
+
   let file = 'forecast-charts.html'
   if (p === '/fomc-timeline.html' || p === '/macro/fomc-timeline.html') file = 'fomc-timeline.html'
-  else if (p !== '/' && p !== '/forecast-charts.html' && p !== '/macro/forecast-charts.html') {
+  else if (p === '/treasury-issuance.html' || p === '/macro/treasury-issuance.html' || p === '/treasury') {
+    file = 'treasury-issuance.html'
+  } else if (p !== '/' && p !== '/forecast-charts.html' && p !== '/macro/forecast-charts.html') {
     return send(res, 404, 'not found')
   }
   const full = path.join(pages, file)
@@ -60,5 +83,6 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`macro pages: http://127.0.0.1:${PORT}/`)
+  console.log(`treasury:    http://127.0.0.1:${PORT}/treasury-issuance.html`)
   console.log(`data dir:    ${path.join(dataDir, 'macro')}`)
 })

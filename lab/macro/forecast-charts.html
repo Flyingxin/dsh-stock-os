@@ -96,6 +96,7 @@
       <h1>宏观预测 vs 实际 · 利率路径</h1>
       <div class="actions">
         <button class="btn btn-ghost" id="btn-tide" type="button">美联储议息 / 美元潮汐</button>
+        <button class="btn btn-ghost" id="btn-treasury" type="button">美债新发 / 到期</button>
         <button class="btn btn-primary" id="refresh" type="button">手动刷新</button>
       </div>
     </div>
@@ -938,6 +939,13 @@
     document.getElementById('tide-close').addEventListener('click', closeTide);
     modal.addEventListener('click', (e) => { if (e.target === modal) closeTide(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTide(); });
+
+    document.getElementById('btn-treasury').addEventListener('click', () => {
+      const href = location.pathname.includes('/stock-os/')
+        ? '/stock-os/macro/treasury-issuance.html'
+        : new URL('treasury-issuance.html', location.href).href;
+      location.href = href;
+    });
 
     refreshBtn.addEventListener('click', refresh);
     boot();

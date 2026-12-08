@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>美债新发与到期 · 可流通券规模</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #0c1a24;
+      --ink-soft: #3a4f5c;
+      --line: rgba(12, 26, 36, 0.12);
+      --teal: #0f6e6a;
+      --teal-deep: #0a4f4c;
+      --coral: #c45c26;
+      --gold: #c9a227;
+      --sky: #2a6f97;
+      --issue: #0f6e6a;
+      --redeem: #c45c26;
+      --bills: #2a6f97;
+      --notes: #0f6e6a;
+      --bonds: #c9a227;
+      --other: #8a7a68;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Outfit", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse 90% 60% at 10% -10%, rgba(42, 111, 151, 0.18), transparent 55%),
+        radial-gradient(ellipse 70% 50% at 95% 5%, rgba(15, 110, 106, 0.16), transparent 50%),
+        linear-gradient(165deg, #f7f4ec 0%, #ebe4d6 45%, #e2ddd3 100%);
+      min-height: 100vh;
+      line-height: 1.55;
+    }
+
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 16px 18px 48px;
+    }
+
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: rgba(247, 244, 236, 0.92);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 0 12px;
+      margin-bottom: 8px;
+    }
+
+    .toolbar h1 {
+      font-family: "DM Serif Display", serif;
+      font-weight: 400;
+      font-size: 1.25rem;
+      line-height: 1.2;
+    }
+
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .btn {
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 7px 11px;
+      cursor: pointer;
+      border: 1px solid var(--ink);
+    }
+    .btn-primary { background: var(--ink); color: #f3f0e8; }
+    .btn-ghost { background: transparent; color: var(--ink); }
+    .btn:disabled { opacity: 0.55; cursor: wait; }
+
+    .status {
+      font-size: 0.72rem;
+      color: var(--ink-soft);
+      min-height: 1.2em;
+      margin-bottom: 14px;
+    }
+    .status.err { color: var(--coral); }
+    .status.ok { color: var(--teal); }
+
+    header.hero {
+      padding: 12px 0 28px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 28px;
+      animation: rise 0.7s ease both;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--teal);
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+
+    .hero-title {
+      font-family: "DM Serif Display", serif;
+      font-size: clamp(2.1rem, 5vw, 3.2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      max-width: 18ch;
+    }
+
+    .hero-title em {
+      font-style: italic;
+      color: var(--coral);
+    }
+
+    .lead {
+      margin-top: 16px;
+      max-width: 42rem;
+      color: var(--ink-soft);
+      font-size: 1.05rem;
+      font-weight: 300;
+    }
+
+    section {
+      margin-bottom: 44px;
+      animation: rise 0.75s ease both;
+    }
+    section:nth-of-type(1) { animation-delay: 0.06s; }
+    section:nth-of-type(2) { animation-delay: 0.12s; }
+    section:nth-of-type(3) { animation-delay: 0.18s; }
+    section:nth-of-type(4) { animation-delay: 0.24s; }
+
+    h2 {
+      font-family: "DM Serif Display", serif;
+      font-size: 1.55rem;
+      font-weight: 400;
+      margin-bottom: 8px;
+    }
+
+    .sub {
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+      max-width: 42rem;
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .kpi {
+      background: rgba(255, 255, 255, 0.55);
+      border: 1px solid var(--line);
+      padding: 16px 16px 14px;
+    }
+
+    .kpi .lab {
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .kpi .val {
+      font-family: "DM Serif Display", serif;
+      font-size: 1.7rem;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    .kpi .hint { font-size: 0.78rem; color: var(--ink-soft); }
+    .kpi .val.issue { color: var(--teal-deep); }
+    .kpi .val.redeem { color: var(--coral); }
+    .kpi .val.net { color: var(--sky); }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.5);
+      border: 1px solid var(--line);
+      padding: 18px 16px 12px;
+    }
+
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 11px;
+      height: 11px;
+      display: inline-block;
+    }
+
+    .chart-wrap { width: 100%; overflow-x: auto; }
+
+    svg.chart {
+      width: 100%;
+      height: auto;
+      display: block;
+      min-width: 560px;
+    }
+
+    .tip {
+      position: fixed;
+      z-index: 30;
+      pointer-events: none;
+      background: var(--ink);
+      color: #f7f4ec;
+      font-size: 0.78rem;
+      padding: 8px 10px;
+      border-radius: 2px;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+      max-width: 240px;
+      line-height: 1.4;
+    }
+
+    .tip.on {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    table.years {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+      background: rgba(255, 255, 255, 0.4);
+      border: 1px solid var(--line);
+    }
+
+    table.years th,
+    table.years td {
+      padding: 10px 12px;
+      text-align: right;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+
+    table.years th:first-child,
+    table.years td:first-child {
+      text-align: left;
+      font-weight: 600;
+    }
+
+    table.years th {
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    table.years tr:last-child td { border-bottom: none; }
+    table.years tr:hover td { background: rgba(15, 110, 106, 0.06); }
+
+    .note-box {
+      margin-top: 14px;
+      font-size: 0.82rem;
+      color: var(--ink-soft);
+      background: rgba(255, 255, 255, 0.4);
+      border: 1px solid var(--line);
+      padding: 12px 14px;
+    }
+
+    footer {
+      margin-top: 8px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+      line-height: 1.5;
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 800px) {
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 520px) {
+      .kpi-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="toolbar">
+      <h1>美债新发与到期</h1>
+      <div class="actions">
+        <button class="btn btn-ghost" id="btn-back" type="button">宏观首页</button>
+        <button class="btn btn-primary" id="refresh" type="button">手动刷新</button>
+      </div>
+    </div>
+    <div class="status" id="status"></div>
+
+    <header class="hero">
+      <div class="eyebrow">U.S. Treasury · Marketable</div>
+      <div class="hero-title">美债<em>新发</em>与<em>到期</em></div>
+      <p class="lead" id="lead">
+        可流通国债（Bills / Notes / Bonds）面值口径的年度总发行与总兑付。
+        数据来自财政部 Daily Treasury Statement Table III-A，保存在 ~/.stock-os/macro。
+      </p>
+    </header>
+
+    <section>
+      <div class="kpi-row" id="kpis"></div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2 style="margin:0;font-size:1.25rem;">年度新发 vs 到期</h2>
+          <div class="legend">
+            <span><i class="swatch" style="background:var(--issue)"></i>新发 Issues</span>
+            <span><i class="swatch" style="background:var(--redeem)"></i>到期/兑付 Redemptions</span>
+          </div>
+        </div>
+        <p class="sub" style="margin-bottom:8px;">毛额（gross）——短期 Bills 滚动发行会把两边都推得很大；净融资 ≈ 新发 − 到期。</p>
+        <div class="chart-wrap">
+          <svg class="chart" id="barChart" viewBox="0 0 1000 360" role="img" aria-label="年度新发与到期柱状图"></svg>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="panel">
+        <div class="panel-head">
+          <h2 style="margin:0;font-size:1.25rem;">新发结构 · Bills / Notes / Bonds</h2>
+          <div class="legend">
+            <span><i class="swatch" style="background:var(--bills)"></i>Bills</span>
+            <span><i class="swatch" style="background:var(--notes)"></i>Notes</span>
+            <span><i class="swatch" style="background:var(--bonds)"></i>Bonds</span>
+            <span><i class="swatch" style="background:var(--other)"></i>Other</span>
+          </div>
+        </div>
+        <p class="sub" style="margin-bottom:8px;">近年发行高度偏向短端：Bills 常占毛发行额八成左右。</p>
+        <div class="chart-wrap">
+          <svg class="chart" id="stackChart" viewBox="0 0 1000 360" role="img" aria-label="新发券种结构堆叠图"></svg>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="panel">
+        <div class="panel-head">
+          <h2 style="margin:0;font-size:1.25rem;">净融资（新发 − 到期）</h2>
+        </div>
+        <p class="sub" style="margin-bottom:8px;">近似对应可流通存量扩张；2020 疫情财赤高峰最明显。</p>
+        <div class="chart-wrap">
+          <svg class="chart" id="netChart" viewBox="0 0 1000 280" role="img" aria-label="净融资折线图"></svg>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>年度明细（万亿美元）</h2>
+      <p class="sub">单位：万亿美元（trillion USD），面值；四舍五入到小数点后两位。</p>
+      <div style="overflow-x:auto;">
+        <table class="years" id="table"></table>
+      </div>
+      <div class="note-box">
+        <strong>读数提示：</strong>
+        毛发行/毛到期远大于净融资，是因为 Bills（4/8/13/26/52 周）频繁展期——同一年内同一笔短债可能多次计入发行与兑付。
+        看财政融资压力，优先看净额与中长期（Notes + Bonds）发行，而不是 Bills 毛额。
+      </div>
+    </section>
+
+    <footer id="footer">
+      来源：U.S. Treasury Fiscal Data · Daily Treasury Statement · Public Debt Transactions（可流通券）。
+      运行时数据：~/.stock-os/macro/treasury-issuance.json
+    </footer>
+  </div>
+
+  <div class="tip" id="tip"></div>
+
+  <script id="payload" type="application/json">
+  {
+    "asOf": "2026-11-30",
+    "refreshedAt": null,
+    "unit": "trillion_usd",
+    "scope": "US Treasury marketable securities (DTS Table III-A)",
+    "storage": { "dir": "~/.stock-os/macro" },
+    "years": [
+      { "year": 2019, "issues": 12.10, "redemptions": 11.03, "net": 1.06, "issues_bills": 9.14, "issues_notes": 2.68, "issues_bonds": 0.25, "issues_other": 0.03, "red_bills": 9.06, "red_notes": 1.94, "red_bonds": 0.03, "partial": false },
+      { "year": 2020, "issues": 20.97, "redemptions": 16.67, "net": 4.30, "issues_bills": 17.06, "issues_notes": 3.39, "issues_bonds": 0.51, "issues_other": 0.02, "red_bills": 14.51, "red_notes": 2.13, "red_bonds": 0.03, "partial": false },
+      { "year": 2021, "issues": 19.61, "redemptions": 18.00, "net": 1.61, "issues_bills": 14.37, "issues_notes": 4.42, "issues_bonds": 0.72, "issues_other": 0.10, "red_bills": 15.57, "red_notes": 2.37, "red_bonds": 0.06, "partial": false },
+      { "year": 2022, "issues": 16.86, "redemptions": 15.52, "net": 1.35, "issues_bills": 12.90, "issues_notes": 3.31, "issues_bonds": 0.52, "issues_other": 0.13, "red_bills": 12.98, "red_notes": 2.52, "red_bonds": 0.02, "partial": false },
+      { "year": 2023, "issues": 22.76, "redemptions": 20.33, "net": 2.43, "issues_bills": 19.18, "issues_notes": 3.06, "issues_bonds": 0.45, "issues_other": 0.06, "red_bills": 17.20, "red_notes": 3.09, "red_bonds": 0.04, "partial": false },
+      { "year": 2024, "issues": 29.38, "redemptions": 27.48, "net": 1.91, "issues_bills": 24.66, "issues_notes": 4.17, "issues_bonds": 0.50, "issues_other": 0.05, "red_bills": 24.15, "red_notes": 3.30, "red_bonds": 0.03, "partial": false },
+      { "year": 2025, "issues": 30.57, "redemptions": 28.58, "net": 1.99, "issues_bills": 25.68, "issues_notes": 4.30, "issues_bonds": 0.52, "issues_other": 0.06, "red_bills": 25.32, "red_notes": 3.14, "red_bonds": 0.11, "partial": false },
+      { "year": 2026, "issues": 30.85, "redemptions": 28.62, "net": 2.23, "issues_bills": 26.27, "issues_notes": 4.03, "issues_bonds": 0.48, "issues_other": 0.07, "red_bills": 25.21, "red_notes": 3.26, "red_bonds": 0.15, "partial": true }
+    ]
+  }
+  </script>
+
+  <script>
+    const tip = document.getElementById('tip');
+    const statusEl = document.getElementById('status');
+    const refreshBtn = document.getElementById('refresh');
+    let YEARS = [];
+
+    function showTip(html, ev) {
+      tip.innerHTML = html;
+      tip.classList.add('on');
+      const x = Math.min(ev.clientX + 14, window.innerWidth - 220);
+      const y = Math.min(ev.clientY + 14, window.innerHeight - 80);
+      tip.style.left = x + 'px';
+      tip.style.top = y + 'px';
+    }
+    function hideTip() { tip.classList.remove('on'); }
+
+    function fmt(n) { return Number(n).toFixed(2); }
+    function yearLabel(d) { return d.partial ? d.year + '*' : String(d.year); }
+
+    function setStatus(msg, kind) {
+      statusEl.textContent = msg || '';
+      statusEl.className = 'status' + (kind ? ' ' + kind : '');
+    }
+
+    function apiCandidates(kind) {
+      const list = [];
+      if (location.pathname.includes('/stock-os/')) {
+        list.push('/stock-os/api/macro/treasury/' + kind);
+      }
+      if (location.protocol.startsWith('http')) {
+        list.push('/api/macro/treasury/' + kind);
+        list.push('/api/treasury/' + kind);
+      }
+      list.push('http://127.0.0.1:8787/api/macro/treasury/' + kind);
+      list.push('http://127.0.0.1:8787/api/treasury/' + kind);
+      return list;
+    }
+
+    async function fetchJson(urls, method) {
+      let lastErr = null;
+      for (const url of urls) {
+        try {
+          const res = await fetch(url, { method: method || 'GET', cache: 'no-store' });
+          const text = await res.text();
+          let json;
+          try { json = JSON.parse(text); } catch { throw new Error(text.slice(0, 180) || res.statusText); }
+          if (!res.ok) throw new Error(json.error || res.statusText);
+          return json.payload || json;
+        } catch (e) { lastErr = e; }
+      }
+      throw lastErr || new Error('request failed');
+    }
+
+    function axisY(svg, x0, y0, h, max, ticks) {
+      for (let i = 0; i <= ticks; i++) {
+        const v = (max / ticks) * i;
+        const y = y0 + h - (v / max) * h;
+        svg.insertAdjacentHTML('beforeend', `
+          <line x1="${x0}" y1="${y}" x2="980" y2="${y}" stroke="rgba(12,26,36,0.08)" />
+          <text x="${x0 - 8}" y="${y + 4}" text-anchor="end" fill="#3a4f5c" font-size="11" font-family="Outfit,sans-serif">${v.toFixed(0)}</text>
+        `);
+      }
+    }
+
+    function drawBars() {
+      const svg = document.getElementById('barChart');
+      svg.innerHTML = '';
+      const max = Math.ceil(Math.max(...YEARS.map((d) => Math.max(d.issues, d.redemptions))) / 5) * 5 || 5;
+      const x0 = 48, y0 = 20, w = 920, h = 280;
+      const n = YEARS.length;
+      const groupW = w / n;
+      const barW = groupW * 0.32;
+      axisY(svg, x0, y0, h, max, 6);
+      YEARS.forEach((d, i) => {
+        const cx = x0 + groupW * i + groupW / 2;
+        const ih = (d.issues / max) * h;
+        const rh = (d.redemptions / max) * h;
+        svg.insertAdjacentHTML('beforeend', `
+          <rect class="bar" data-kind="issues" data-i="${i}" x="${cx - barW - 3}" y="${y0 + h - ih}" width="${barW}" height="${ih}" fill="#0f6e6a" opacity="0.92"></rect>
+          <rect class="bar" data-kind="red" data-i="${i}" x="${cx + 3}" y="${y0 + h - rh}" width="${barW}" height="${rh}" fill="#c45c26" opacity="0.92"></rect>
+          <text x="${cx}" y="${y0 + h + 22}" text-anchor="middle" fill="#0c1a24" font-size="12" font-family="Outfit,sans-serif" font-weight="600">${yearLabel(d)}</text>
+        `);
+      });
+      svg.insertAdjacentHTML('beforeend', `<text x="16" y="14" fill="#3a4f5c" font-size="11" font-family="Outfit,sans-serif">$T</text>`);
+      svg.querySelectorAll('rect.bar').forEach((el) => {
+        el.addEventListener('mousemove', (ev) => {
+          const d = YEARS[+el.dataset.i];
+          const kind = el.dataset.kind === 'issues' ? '新发' : '到期';
+          const val = el.dataset.kind === 'issues' ? d.issues : d.redemptions;
+          showTip(`<b>${d.year}${d.partial ? ' YTD' : ''}</b><br>${kind}：$${fmt(val)}T<br>净融资：$${fmt(d.net)}T`, ev);
+        });
+        el.addEventListener('mouseleave', hideTip);
+      });
+    }
+
+    function drawStack() {
+      const svg = document.getElementById('stackChart');
+      svg.innerHTML = '';
+      const max = Math.ceil(Math.max(...YEARS.map((d) => d.issues)) / 5) * 5 || 5;
+      const x0 = 48, y0 = 20, w = 920, h = 280;
+      const n = YEARS.length;
+      const groupW = w / n;
+      const barW = groupW * 0.5;
+      const colors = [
+        ['issues_bills', '#2a6f97', 'Bills'],
+        ['issues_notes', '#0f6e6a', 'Notes'],
+        ['issues_bonds', '#c9a227', 'Bonds'],
+        ['issues_other', '#8a7a68', 'Other'],
+      ];
+      axisY(svg, x0, y0, h, max, 6);
+      YEARS.forEach((d, i) => {
+        const cx = x0 + groupW * i + groupW / 2;
+        let y = y0 + h;
+        colors.forEach(([key, color, label]) => {
+          const v = d[key] || 0;
+          const bh = (v / max) * h;
+          y -= bh;
+          svg.insertAdjacentHTML('beforeend', `
+            <rect class="sbar" data-i="${i}" data-key="${key}" data-label="${label}" x="${cx - barW / 2}" y="${y}" width="${barW}" height="${Math.max(bh, 0)}" fill="${color}" opacity="0.95"></rect>
+          `);
+        });
+        svg.insertAdjacentHTML('beforeend', `
+          <text x="${cx}" y="${y0 + h + 22}" text-anchor="middle" fill="#0c1a24" font-size="12" font-family="Outfit,sans-serif" font-weight="600">${yearLabel(d)}</text>
+        `);
+      });
+      svg.querySelectorAll('rect.sbar').forEach((el) => {
+        el.addEventListener('mousemove', (ev) => {
+          const d = YEARS[+el.dataset.i];
+          const v = d[el.dataset.key] || 0;
+          const share = d.issues ? (100 * v / d.issues) : 0;
+          showTip(`<b>${d.year}${d.partial ? ' YTD' : ''} · ${el.dataset.label}</b><br>$${fmt(v)}T · 占新发 ${share.toFixed(0)}%<br>总新发 $${fmt(d.issues)}T`, ev);
+        });
+        el.addEventListener('mouseleave', hideTip);
+      });
+    }
+
+    function drawNet() {
+      const svg = document.getElementById('netChart');
+      svg.innerHTML = '';
+      const vals = YEARS.map((d) => d.net);
+      const max = Math.ceil(Math.max(...vals, 1));
+      const min = Math.min(0, Math.floor(Math.min(...vals)));
+      const range = max - min || 1;
+      const x0 = 48, y0 = 24, w = 920, h = 200;
+      const n = YEARS.length;
+      const step = w / Math.max(n - 1, 1);
+      function yOf(v) { return y0 + h - ((v - min) / range) * h; }
+      const zy = yOf(0);
+      svg.insertAdjacentHTML('beforeend', `
+        <line x1="${x0}" y1="${zy}" x2="${x0 + w}" y2="${zy}" stroke="rgba(12,26,36,0.25)" stroke-dasharray="4 4" />
+        <text x="${x0 - 8}" y="${zy + 4}" text-anchor="end" fill="#3a4f5c" font-size="11" font-family="Outfit,sans-serif">0</text>
+        <text x="${x0 - 8}" y="${y0 + 4}" text-anchor="end" fill="#3a4f5c" font-size="11" font-family="Outfit,sans-serif">${max}</text>
+        <text x="${x0 - 8}" y="${y0 + h + 4}" text-anchor="end" fill="#3a4f5c" font-size="11" font-family="Outfit,sans-serif">${min}</text>
+      `);
+      const pts = YEARS.map((d, i) => [x0 + step * i, yOf(d.net)]);
+      const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ');
+      const area = `${line} L ${pts[pts.length - 1][0]} ${zy} L ${pts[0][0]} ${zy} Z`;
+      svg.insertAdjacentHTML('beforeend', `
+        <path d="${area}" fill="rgba(42,111,151,0.12)"></path>
+        <path d="${line}" fill="none" stroke="#2a6f97" stroke-width="2.5"></path>
+      `);
+      YEARS.forEach((d, i) => {
+        const [x, y] = pts[i];
+        svg.insertAdjacentHTML('beforeend', `
+          <circle class="ndot" data-i="${i}" cx="${x}" cy="${y}" r="5" fill="#2a6f97"></circle>
+          <text x="${x}" y="${y0 + h + 28}" text-anchor="middle" fill="#0c1a24" font-size="12" font-family="Outfit,sans-serif" font-weight="600">${yearLabel(d)}</text>
+          <text x="${x}" y="${y - 12}" text-anchor="middle" fill="#2a6f97" font-size="11" font-family="Outfit,sans-serif" font-weight="600">$${fmt(d.net)}</text>
+        `);
+      });
+      svg.querySelectorAll('circle.ndot').forEach((el) => {
+        el.addEventListener('mousemove', (ev) => {
+          const d = YEARS[+el.dataset.i];
+          showTip(`<b>${d.year}${d.partial ? ' YTD' : ''} 净融资</b><br>$${fmt(d.net)}T<br>新发 $${fmt(d.issues)}T − 到期 $${fmt(d.redemptions)}T`, ev);
+        });
+        el.addEventListener('mouseleave', hideTip);
+      });
+    }
+
+    function renderKpis() {
+      const full = [...YEARS].reverse().find((d) => !d.partial) || YEARS[YEARS.length - 1];
+      const peak = YEARS.reduce((a, b) => (b.issues > a.issues ? b : a));
+      document.getElementById('kpis').innerHTML = `
+        <div class="kpi"><div class="lab">${full.year} 新发</div><div class="val issue">$${fmt(full.issues)}T</div><div class="hint">毛发行面值</div></div>
+        <div class="kpi"><div class="lab">${full.year} 到期</div><div class="val redeem">$${fmt(full.redemptions)}T</div><div class="hint">毛兑付面值</div></div>
+        <div class="kpi"><div class="lab">${full.year} 净融资</div><div class="val net">$${fmt(full.net)}T</div><div class="hint">新发 − 到期</div></div>
+        <div class="kpi"><div class="lab">峰值年</div><div class="val">$${fmt(peak.issues)}T</div><div class="hint">${peak.year}${peak.partial ? ' YTD' : ''} 毛发行最高</div></div>
+      `;
+    }
+
+    function renderTable() {
+      document.getElementById('table').innerHTML = `
+        <thead>
+          <tr>
+            <th>年份</th>
+            <th>新发</th>
+            <th>到期</th>
+            <th>净融资</th>
+            <th>Bills 新发</th>
+            <th>Notes 新发</th>
+            <th>Bonds 新发</th>
+            <th>Bills 占比</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${YEARS.map((d) => `
+            <tr>
+              <td>${d.year}${d.partial ? ' YTD' : ''}</td>
+              <td>${fmt(d.issues)}</td>
+              <td>${fmt(d.redemptions)}</td>
+              <td>${fmt(d.net)}</td>
+              <td>${fmt(d.issues_bills)}</td>
+              <td>${fmt(d.issues_notes)}</td>
+              <td>${fmt(d.issues_bonds)}</td>
+              <td>${((100 * d.issues_bills) / d.issues).toFixed(0)}%</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      `;
+    }
+
+    function renderAll(data) {
+      YEARS = (data.years || []).slice();
+      const asOf = data.asOf || '';
+      document.getElementById('lead').textContent =
+        `可流通国债（Bills / Notes / Bonds）面值口径的年度总发行与总兑付。数据截至 ${asOf || '—'}，写入 ~/.stock-os/macro/treasury-issuance.json。`;
+      const where = (data.storage && data.storage.dir) ? data.storage.dir : '~/.stock-os/macro';
+      document.getElementById('footer').textContent =
+        `来源：U.S. Treasury Fiscal Data · Daily Treasury Statement · Public Debt Transactions。数据目录：${where}；asOf=${asOf}` +
+        (data.refreshedAt ? `；刷新于 ${new Date(data.refreshedAt).toLocaleString('zh-CN', { hour12: false })}` : '');
+      renderKpis();
+      drawBars();
+      drawStack();
+      drawNet();
+      renderTable();
+    }
+
+    async function refresh() {
+      refreshBtn.disabled = true;
+      setStatus('正在拉取财政部 DTS 并写入 ~/.stock-os/macro …');
+      try {
+        const data = await fetchJson(apiCandidates('refresh'), 'POST');
+        renderAll(data);
+        const where = (data.storage && data.storage.dir) ? data.storage.dir : '~/.stock-os/macro';
+        setStatus('已刷新并写入 ' + where + ' · asOf ' + (data.asOf || ''), 'ok');
+      } catch (e) {
+        setStatus(String(e.message || e), 'err');
+      } finally {
+        refreshBtn.disabled = false;
+      }
+    }
+
+    async function boot() {
+      const embedded = JSON.parse(document.getElementById('payload').textContent);
+      try {
+        const live = await fetchJson(apiCandidates('payload'), 'GET');
+        renderAll(live);
+        setStatus('已加载 ~/.stock-os/macro 中的美债数据；可点右上角手动刷新', 'ok');
+      } catch (e) {
+        renderAll(embedded);
+        setStatus('尚未找到本地缓存，显示内置快照。请点「手动刷新」写入 ~/.stock-os/macro');
+      }
+    }
+
+    document.getElementById('btn-back').addEventListener('click', () => {
+      const href = location.pathname.includes('/stock-os/')
+        ? '/stock-os/macro/forecast-charts.html'
+        : new URL('forecast-charts.html', location.href).href;
+      location.href = href;
+    });
+    refreshBtn.addEventListener('click', refresh);
+    boot();
+  </script>
+</body>
+</html>
