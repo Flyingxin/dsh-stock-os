@@ -3,3 +3,7 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+
+# macro API raw dumps (keep built payload)
+lab/macro/cache/*
+!lab/macro/cache/macro-payload.json

@@ -1,6 +1,6 @@
 /**
  * Client half of dsh-stock-os.
- * Sidebar panellist entry + main page: dossiers / playbooks / journal.
+ * Sidebar panellist entry + main page: dossiers / meetings / playbooks / journal.
  * Data comes from Host prefix /stock-os/api/* (see lib/api.js).
  */
 window.__ModuleLoader__.load({
@@ -13,6 +13,7 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'stock-os'
     const API = '/stock-os'
     const NOTES_URL = '/stock-os/fin-notes.html'
+    const MACRO_URL = '/stock-os/macro/forecast-charts.html'
     const STAGE_ORDER = ['idea', 'research', 'plan', 'open', 'hold', 'closed']
     const STAGE_LABEL = {
       idea: '立项',
@@ -3165,6 +3166,421 @@ window.__ModuleLoader__.load({
       ])
     }
 
+    const MEETINGS_ANNUAL = [
+      {
+        when: '1月',
+        name: '中央纪委全会',
+        cycle: '每年',
+        focus: '反腐与作风建设年度部署',
+        watch: '权力运行与地方执行力的约束信号',
+        hot: false,
+      },
+      {
+        when: '3月',
+        name: '全国两会（人大 + 政协）',
+        cycle: '每年',
+        focus: '政府工作报告、预算与计划；把党的主张转化为国家意志',
+        watch: 'GDP 目标、赤字率、专项债、重点任务；换届年看人事与机构改革',
+        hot: true,
+      },
+      {
+        when: '4 / 7 / 10 / 12月',
+        name: '中央政治局会议（经济议题）',
+        cycle: '季度常见',
+        focus: '研判季度经济形势，部署下一阶段政策',
+        watch: '7月常定调下半年；12月常为中央经济工作会议预热',
+        hot: false,
+      },
+      {
+        when: '秋冬（多在10–11月）',
+        name: '中央全会',
+        cycle: '每年至少1次',
+        focus: '落实党代会决策；一次一题（改革、规划、法治、党建等）',
+        watch: '公报与决定/建议全文；是否出现跨年度改革或规划文件',
+        hot: true,
+      },
+      {
+        when: '12月',
+        name: '中央经济工作会议',
+        cycle: '每年',
+        focus: '全年总结 + 来年总基调、宏观政策与重点任务',
+        watch: '总基调表述、财政/货币政策措辞、重点任务清单',
+        hot: true,
+      },
+      {
+        when: '中央经济工作会议后',
+        name: '中央农村工作会议等专题会',
+        cycle: '每年常见',
+        focus: '把年度经济部署落到三农、金融系统等专项领域',
+        watch: '粮食安全、乡村振兴、地方融资与风险处置等落地细节',
+        hot: false,
+      },
+    ]
+
+    const MEETINGS_CYCLE = [
+      {
+        when: '党代会年·秋',
+        name: '中国共产党全国代表大会（XX大）',
+        cycle: '每5年',
+        focus: '中长期方向、人事换届；经济板块给出五年甚至更长目标',
+        watch: '大会报告中的阶段目标、新表述、重点产业与安全发展叙事',
+        hot: true,
+      },
+      {
+        when: '党代会闭幕后即开',
+        name: '一中全会',
+        cycle: '每届第1次',
+        focus: '选举中央领导机构',
+        watch: '政治局、常委会、总书记等人选',
+        hot: false,
+      },
+      {
+        when: '党代会次年·春',
+        name: '二中全会 → 换届两会',
+        cycle: '每届换届',
+        focus: '国家机关人事建议；国家主席、总理等换届；机构改革方案',
+        watch: '国务院组成人员、部委调整、机构改革落地节奏',
+        hot: true,
+      },
+      {
+        when: '任期内（常为第2–3年）',
+        name: '三中全会（经济/改革主题时）',
+        cycle: '约每5–10年重磅',
+        focus: '经济体制改革总纲领，影响跨多个五年规划',
+        watch: '决定全文：市场与政府关系、要素改革、开放与安全并重条款',
+        hot: true,
+      },
+      {
+        when: '规划衔接年·秋',
+        name: '审议五年规划建议的中央全会',
+        cycle: '约每5年',
+        focus: '通过《五年规划建议》（近年可在四中或五中，视日程调整）',
+        watch: '增长、科技、民生、安全等指标方向',
+        hot: true,
+      },
+      {
+        when: '规划建议次年·3月',
+        name: '全国人大审议批准五年规划纲要',
+        cycle: '约每5年',
+        focus: '把建议细化为可执行的国家规划纲要与重大工程清单',
+        watch: '量化目标、重大项目、「两重」「两新」等落地载体',
+        hot: true,
+      },
+      {
+        when: '约每5年',
+        name: '中央/全国金融工作会议',
+        cycle: '约每5年',
+        focus: '金融系统中长期改革、监管架构与风险处置总部署',
+        watch: '监管格局、资本市场定位、地方债与中小金融机构改革',
+        hot: false,
+      },
+    ]
+
+    const MEETINGS_MONTH_RAIL = [
+      { m: '1月', label: '纪委全会', hot: false },
+      { m: '2月', label: '二中（换届年）', hot: false },
+      { m: '3月', label: '全国两会', hot: true },
+      { m: '4月', label: '政治局（季）', hot: false },
+      { m: '7月', label: '政治局定调下半年', hot: true },
+      { m: '10–11月', label: '中央全会', hot: true },
+      { m: '12月', label: '中央经济工作会议', hot: true },
+    ]
+
+    const MEETINGS_PIPELINE = [
+      ['党代会报告', '定方向与阶段目标（5年+）'],
+      ['改革主题中央全会', '定体制机制总方案（跨周期）'],
+      ['规划建议（中央全会）', '定未来5年发展蓝图'],
+      ['五年规划纲要（两会）', '定指标、工程与部门分工'],
+      ['中央经济工作会议', '定下一年度总基调与任务'],
+      ['政府工作报告（两会）', '定当年增长目标与预算安排'],
+      ['政治局 / 国务院常务会议', '做季度与高频政策微调'],
+    ]
+
+    const MEETINGS_EXAMPLE = [
+      { year: '2022秋', event: '二十大 + 一中全会', note: '开启本届中央委员会周期；给出中长期目标框架' },
+      { year: '2023春', event: '二中全会 + 换届两会', note: '国家机构换届；国务院机构改革' },
+      { year: '2024夏', event: '二十届三中全会', note: '进一步全面深化改革决定' },
+      { year: '2025秋', event: '二十届四中全会', note: '审议「十五五」规划建议（2026–2030）' },
+      { year: '2026春', event: '全国人大审议「十五五」纲要', note: '规划从党的建议转为国家意志与执行文本' },
+      { year: '2026秋', event: '二十届五中全会', note: '主题侧重全面从严治党（本届规划已前移至四中）' },
+      { year: '每年12月 / 3月', event: '中央经济工作会议 → 次年两会', note: '把跨年度战略拆成年内目标、预算与政策工具箱' },
+    ]
+
+    function MeetingsTable({ rows }) {
+      return h('div', {
+        style: {
+          border: '0.5px solid var(--dsw-alias-border-l1)',
+          borderRadius: 10,
+          overflow: 'hidden',
+          background: 'var(--dsw-alias-bg-layer-1)',
+        },
+      }, [
+        h('div', {
+          key: 'head',
+          style: {
+            display: 'grid',
+            gridTemplateColumns: '110px minmax(160px, 1.2fr) 88px minmax(0, 1.4fr) minmax(0, 1.5fr)',
+            gap: 10,
+            padding: '10px 12px',
+            borderBottom: '0.5px solid var(--dsw-alias-border-l1)',
+            background: 'var(--dsw-alias-bg-layer-2)',
+            fontSize: 11,
+            color: 'var(--dsw-alias-label-secondary)',
+            fontWeight: 600,
+          },
+        }, ['时间', '会议', '周期', '讨论什么', '怎么看'].map((label) =>
+          h('div', { key: label }, label))),
+        ...rows.map((row, idx) => h('div', {
+          key: row.name,
+          style: {
+            display: 'grid',
+            gridTemplateColumns: '110px minmax(160px, 1.2fr) 88px minmax(0, 1.4fr) minmax(0, 1.5fr)',
+            gap: 10,
+            padding: '12px',
+            borderTop: idx ? '0.5px solid var(--dsw-alias-border-l1)' : 'none',
+            alignItems: 'start',
+            fontSize: 12,
+            lineHeight: 1.5,
+          },
+        }, [
+          h('div', { key: 'when', style: { color: 'var(--dsw-alias-label-secondary)' } }, row.when),
+          h('div', { key: 'name', style: { fontWeight: 600 } }, [
+            row.name,
+            row.hot
+              ? h('span', {
+                key: 'hot',
+                style: { ...css.chip('warn'), marginLeft: 6, verticalAlign: 'middle' },
+              }, '高关注')
+              : null,
+          ]),
+          h('div', { key: 'cycle' },
+            h('span', { style: css.chip(row.hot ? 'warn' : 'neutral') }, row.cycle)),
+          h('div', { key: 'focus' }, row.focus),
+          h('div', { key: 'watch', style: { color: 'var(--dsw-alias-label-secondary)' } }, row.watch),
+        ])),
+      ])
+    }
+
+    function MeetingsCalendarView() {
+      return h('div', {
+        style: { maxWidth: 980, display: 'grid', gap: 16 },
+      }, [
+        h('div', { key: 'intro', style: css.hero }, [
+          h('div', {
+            key: 't',
+            style: { fontSize: 15, fontWeight: 650, marginBottom: 6 },
+          }, '中国全国性会议时间线'),
+          h('div', { key: 's', style: css.bodyText },
+            '一年有哪些固定档，五年周期如何接力：看规划、经济走势与政策公布，通常盯这套节奏。'),
+          h('div', {
+            key: 'note',
+            style: { ...css.muted, marginTop: 8 },
+          }, '综合公开报道与常见制度安排；具体会期、议程以官方公告为准。'),
+        ]),
+
+        h('div', {
+          key: 'stats',
+          style: {
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            gap: 10,
+          },
+        }, [
+          ['每年3月', '全国两会：年度目标与预算'],
+          ['每年12月', '中央经济工作会议：来年定调'],
+          ['每5年', '党代会 + 五年规划接力'],
+        ].map(([value, label]) => h('div', {
+          key: value,
+          style: css.card,
+        }, [
+          h('div', {
+            key: 'v',
+            style: { fontSize: 16, fontWeight: 650, marginBottom: 4 },
+          }, value),
+          h('div', { key: 'l', style: css.muted }, label),
+        ]))),
+
+        h('div', {
+          key: 'line',
+          style: {
+            ...css.card,
+            borderColor: 'var(--dsw-alias-border-l2)',
+            background: 'color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-1))',
+          },
+        }, [
+          h('div', { key: 't', style: { fontWeight: 650, marginBottom: 6 } }, '一句话主线'),
+          h('div', { key: 'b', style: css.bodyText },
+            '党代会与中央全会定中长期方向 → 五年规划建议/纲要落成国家蓝图 → 中央经济工作会议拆成年内政策 → 两会把目标与预算变成公开可执行文本。'),
+        ]),
+
+        h('div', { key: 'rail-wrap', style: { display: 'grid', gap: 8 } }, [
+          h('div', {
+            key: 'h',
+            style: { fontSize: 14, fontWeight: 650 },
+          }, '一年内：高关注月份'),
+          h('div', { key: 'rail', style: css.card },
+            MEETINGS_MONTH_RAIL.map((item, idx) => h('div', {
+              key: item.m,
+              style: {
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                padding: '8px 0',
+                borderBottom: idx < MEETINGS_MONTH_RAIL.length - 1
+                  ? '0.5px solid var(--dsw-alias-border-l1)'
+                  : 'none',
+              },
+            }, [
+              h('div', {
+                key: 'm',
+                style: {
+                  width: 72,
+                  color: 'var(--dsw-alias-label-secondary)',
+                  fontSize: 12,
+                  fontWeight: 600,
+                },
+              }, item.m),
+              h('div', {
+                key: 'dot',
+                style: {
+                  width: 8,
+                  height: 8,
+                  borderRadius: 99,
+                  flexShrink: 0,
+                  background: item.hot
+                    ? 'var(--dsw-alias-brand-primary)'
+                    : 'var(--dsw-alias-border-l2)',
+                },
+              }),
+              h('div', {
+                key: 'line',
+                style: {
+                  flex: 1,
+                  height: 1,
+                  background: 'var(--dsw-alias-border-l1)',
+                },
+              }),
+              h('div', {
+                key: 'label',
+                style: {
+                  fontSize: 13,
+                  fontWeight: item.hot ? 600 : 500,
+                },
+              }, item.label),
+              item.hot
+                ? h('span', { key: 'hot', style: css.chip('warn') }, '高关注')
+                : null,
+            ])),
+          ),
+        ]),
+
+        h('div', { key: 'annual', style: { display: 'grid', gap: 8 } }, [
+          h('div', { key: 'h', style: { fontSize: 14, fontWeight: 650 } }, '每年开什么'),
+          h(MeetingsTable, { key: 't', rows: MEETINGS_ANNUAL }),
+        ]),
+
+        h('div', { key: 'cycle', style: { display: 'grid', gap: 8 } }, [
+          h('div', { key: 'h', style: { fontSize: 14, fontWeight: 650 } }, '每隔几年开什么'),
+          h('div', { key: 's', style: css.muted },
+            '一个完整党政换届与规划周期通常以党的全国代表大会为起点，约5年；重大经济体制改革决定往往具有更长跨度。'),
+          h(MeetingsTable, { key: 't', rows: MEETINGS_CYCLE }),
+        ]),
+
+        h('div', {
+          key: 'relay',
+          style: {
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1.1fr) minmax(0, 1.4fr)',
+            gap: 12,
+            alignItems: 'start',
+          },
+        }, [
+          h('div', { key: 'pipe', style: css.card }, [
+            h('div', {
+              key: 'h',
+              style: { fontWeight: 650, marginBottom: 10 },
+            }, '政策如何接力落地'),
+            ...MEETINGS_PIPELINE.map(([title, desc], idx) => h('div', {
+              key: title,
+              style: {
+                display: 'flex',
+                gap: 10,
+                padding: '8px 0',
+                borderTop: idx ? '0.5px solid var(--dsw-alias-border-l1)' : 'none',
+              },
+            }, [
+              h('div', {
+                key: 'n',
+                style: {
+                  width: 18,
+                  color: 'var(--dsw-alias-brand-primary)',
+                  fontWeight: 650,
+                  fontSize: 12,
+                },
+              }, String(idx + 1)),
+              h('div', { key: 'c' }, [
+                h('div', { key: 't', style: { fontSize: 13, fontWeight: 600 } }, title),
+                h('div', { key: 'd', style: css.muted }, desc),
+              ]),
+            ])),
+          ]),
+          h('div', { key: 'ex', style: css.card }, [
+            h('div', {
+              key: 'h',
+              style: { fontWeight: 650, marginBottom: 10 },
+            }, '本届示例：二十大周期（2022–2027）'),
+            ...MEETINGS_EXAMPLE.map((item, idx) => h('div', {
+              key: item.year + item.event,
+              style: {
+                padding: '8px 0',
+                borderTop: idx ? '0.5px solid var(--dsw-alias-border-l1)' : 'none',
+              },
+            }, [
+              h('div', {
+                key: 'top',
+                style: {
+                  display: 'flex',
+                  gap: 8,
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  marginBottom: 4,
+                },
+              }, [
+                h('span', { key: 'y', style: css.chip('neutral') }, item.year),
+                h('span', { key: 'e', style: { fontSize: 13, fontWeight: 600 } }, item.event),
+              ]),
+              h('div', { key: 'n', style: css.muted }, item.note),
+            ])),
+          ]),
+        ]),
+
+        h('div', {
+          key: 'plenums',
+          style: {
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: 12,
+          },
+        }, [
+          h('div', { key: 'a', style: css.card }, [
+            h('div', { key: 'h', style: { fontWeight: 650, marginBottom: 8 } }, '全会：人事与换届'),
+            h('div', { key: 'b', style: css.bodyText },
+              '一中：选举中央领导机构。二中：为国家机构换届提出人事建议。七中：筹备下一次党代会。'),
+          ]),
+          h('div', { key: 'b', style: css.card }, [
+            h('div', { key: 'h', style: { fontWeight: 650, marginBottom: 8 } }, '全会：规划、改革与治理'),
+            h('div', { key: 'c', style: css.bodyText },
+              '三中常与重大改革相关。四中/五中常见承载五年规划建议、法治、治理或党建；「十五五」建议在二十届四中审议。'),
+          ]),
+        ]),
+
+        h('div', {
+          key: 'tip',
+          style: { ...css.card, ...css.muted },
+        }, '阅读提示：规格和内容共同决定信息含量。12月中央经济工作会议与3月政府工作报告，通常是观察短期宏观政策最直接的窗口。'),
+      ])
+    }
+
     function LedgerPage({ ctx }) {
       const [tab, setTab] = useState('dossiers')
       const [rows, setRows] = useState([])
@@ -3267,6 +3683,8 @@ window.__ModuleLoader__.load({
           ['dossiers', t('tabDossiers')],
           ['portfolio', t('tabPortfolio')],
           ['ttm', t('tabTtm')],
+          ['meetings', t('tabMeetings')],
+          ['macro', t('tabMacro')],
           ['playbooks', t('tabPlaybooks')],
           ['prompts', t('tabPrompts')],
           ['journal', t('tabJournal')],
@@ -3279,7 +3697,7 @@ window.__ModuleLoader__.load({
         }, label))),
         h('div', {
           key: 'body',
-          style: tab === 'notes'
+          style: (tab === 'notes' || tab === 'macro')
             ? { ...css.body, padding: '0 0 0', overflow: 'hidden', display: 'flex', flexDirection: 'column' }
             : css.body,
         }, [
@@ -3328,6 +3746,8 @@ window.__ModuleLoader__.load({
           ]) : null,
           tab === 'portfolio' ? h(PortfolioView, { key: 'pf', ctx }) : null,
           tab === 'ttm' ? h(TtmValuation, { key: 'ttm', ctx }) : null,
+          tab === 'meetings' ? h(MeetingsCalendarView, { key: 'meetings' }) : null,
+          tab === 'macro' ? h(MacroView, { key: 'macro' }) : null,
           tab === 'playbooks' ? h(PlaybooksView, {
             key: 'pb-' + playbookStage,
             initialStage: playbookStage,
@@ -3460,6 +3880,28 @@ window.__ModuleLoader__.load({
       }))
     }
 
+    function MacroView() {
+      return h('div', {
+        style: {
+          flex: 1,
+          minHeight: 0,
+          height: '100%',
+          overflow: 'hidden',
+          background: 'var(--dsw-alias-bg-base)',
+        },
+      }, h('iframe', {
+        title: '宏观预测与美联储利率',
+        src: MACRO_URL,
+        style: {
+          width: '100%',
+          height: '100%',
+          border: 0,
+          display: 'block',
+          background: 'transparent',
+        },
+      }))
+    }
+
     if (typeof window !== 'undefined' && typeof window.__STOCK_OS_TEST__ === 'function') {
       window.__STOCK_OS_TEST__({ LedgerPage, DetailPanel, DossierList, StartResearch, TtmValuation, PromptsView, PortfolioView })
     }
@@ -3477,6 +3919,8 @@ window.__ModuleLoader__.load({
             tabDossiers: '工作台',
             tabPortfolio: '投资组合',
             tabTtm: 'TTM估值',
+            tabMeetings: '政策日历',
+            tabMacro: '美元潮汐',
             tabPlaybooks: '手册',
             tabPrompts: '提示词',
             tabJournal: '流水',
@@ -3491,6 +3935,8 @@ window.__ModuleLoader__.load({
             tabDossiers: 'Workspace',
             tabPortfolio: 'Portfolio',
             tabTtm: 'TTM valuation',
+            tabMeetings: 'Policy calendar',
+            tabMacro: 'Dollar tide',
             tabPlaybooks: 'Playbooks',
             tabPrompts: 'Prompts',
             tabJournal: 'Journal',

@@ -1,0 +1,580 @@
+{
+  "asOf": "2026-12-08T09:05:05.550Z",
+  "sources": {
+    "helious": "https://helious.io",
+    "fedOdds": "https://predictionmarketspicks.com/data/fed-odds-api"
+  },
+  "cpi": {
+    "unit": "MoM %",
+    "history": [
+      {
+        "date": "2025-03",
+        "value": 0.03,
+        "display": "+0.03%",
+        "yoy": 2.4
+      },
+      {
+        "date": "2025-04",
+        "value": 0.16,
+        "display": "+0.16%",
+        "yoy": 2.3
+      },
+      {
+        "date": "2025-05",
+        "value": 0.1,
+        "display": "+0.1%",
+        "yoy": 2.4
+      },
+      {
+        "date": "2025-06",
+        "value": 0.25,
+        "display": "+0.25%",
+        "yoy": 2.7
+      },
+      {
+        "date": "2025-07",
+        "value": 0.23,
+        "display": "+0.23%",
+        "yoy": 2.7
+      },
+      {
+        "date": "2025-08",
+        "value": 0.35,
+        "display": "+0.35%",
+        "yoy": 2.9
+      },
+      {
+        "date": "2025-09",
+        "value": 0.3,
+        "display": "+0.3%",
+        "yoy": 3
+      },
+      {
+        "date": "2025-12",
+        "value": 0.3,
+        "display": "+0.3%",
+        "yoy": 2.7
+      },
+      {
+        "date": "2026-01",
+        "value": 0.17,
+        "display": "+0.17%",
+        "yoy": 2.4
+      },
+      {
+        "date": "2026-02",
+        "value": 0.27,
+        "display": "+0.27%",
+        "yoy": 2.4
+      },
+      {
+        "date": "2026-03",
+        "value": 0.87,
+        "display": "+0.87%",
+        "yoy": 3.3
+      },
+      {
+        "date": "2026-04",
+        "value": 0.64,
+        "display": "+0.64%",
+        "yoy": 3.8
+      },
+      {
+        "date": "2026-05",
+        "value": 0.47,
+        "display": "+0.47%",
+        "yoy": 4.2
+      },
+      {
+        "date": "2026-06",
+        "value": -0.42,
+        "display": "-0.42%",
+        "yoy": 3.5
+      },
+      {
+        "date": "2026-07",
+        "value": 0.07,
+        "display": "+0.07%",
+        "yoy": 3.3
+      },
+      {
+        "date": "2026-08",
+        "value": 0.4,
+        "display": "+0.4%",
+        "yoy": 3.4
+      },
+      {
+        "date": "2026-09",
+        "value": 0.65,
+        "display": "+0.65%",
+        "yoy": 3.7
+      },
+      {
+        "date": "2026-10",
+        "value": 0.35,
+        "display": "+0.35%",
+        "yoy": null
+      }
+    ],
+    "last": {
+      "actual": 0.4,
+      "forecast": 0.3,
+      "previous": 0.6,
+      "when": "2026-11-10T13:30:07.696185+00:00",
+      "z": 1.25
+    },
+    "next": {
+      "forecast": -0.1,
+      "previous": 0.4,
+      "when": "2026-12-10T13:30:00+00:00",
+      "title": "Consumer Price Index (MoM)"
+    }
+  },
+  "pce": {
+    "unit": "MoM %",
+    "history": [
+      {
+        "date": "2025-05",
+        "value": 0.19,
+        "display": "+0.19%",
+        "yoy": 2.5
+      },
+      {
+        "date": "2025-06",
+        "value": 0.25,
+        "display": "+0.25%",
+        "yoy": 2.6
+      },
+      {
+        "date": "2025-07",
+        "value": 0.14,
+        "display": "+0.14%",
+        "yoy": 2.6
+      },
+      {
+        "date": "2025-08",
+        "value": 0.25,
+        "display": "+0.25%",
+        "yoy": 2.7
+      },
+      {
+        "date": "2025-09",
+        "value": 0.29,
+        "display": "+0.29%",
+        "yoy": 2.8
+      },
+      {
+        "date": "2025-10",
+        "value": 0.15,
+        "display": "+0.15%",
+        "yoy": 2.7
+      },
+      {
+        "date": "2025-11",
+        "value": 0.2,
+        "display": "+0.2%",
+        "yoy": 2.7
+      },
+      {
+        "date": "2025-12",
+        "value": 0.32,
+        "display": "+0.32%",
+        "yoy": 2.8
+      },
+      {
+        "date": "2026-01",
+        "value": 0.3,
+        "display": "+0.3%",
+        "yoy": 2.7
+      },
+      {
+        "date": "2026-02",
+        "value": 0.35,
+        "display": "+0.35%",
+        "yoy": 2.8
+      },
+      {
+        "date": "2026-03",
+        "value": 0.63,
+        "display": "+0.63%",
+        "yoy": 3.4
+      },
+      {
+        "date": "2026-04",
+        "value": 0.44,
+        "display": "+0.44%",
+        "yoy": 3.6
+      },
+      {
+        "date": "2026-05",
+        "value": 0.44,
+        "display": "+0.44%",
+        "yoy": 3.8
+      },
+      {
+        "date": "2026-06",
+        "value": -0.1,
+        "display": "-0.1%",
+        "yoy": 3.5
+      },
+      {
+        "date": "2026-07",
+        "value": 0.06,
+        "display": "+0.06%",
+        "yoy": 3.4
+      },
+      {
+        "date": "2026-08",
+        "value": 0.34,
+        "display": "+0.34%",
+        "yoy": 3.5
+      },
+      {
+        "date": "2026-09",
+        "value": 0.5,
+        "display": "+0.5%",
+        "yoy": 3.7
+      },
+      {
+        "date": "2026-10",
+        "value": 0.32,
+        "display": "+0.32%",
+        "yoy": 3.8
+      }
+    ],
+    "last": {
+      "actual": 0.3,
+      "forecast": 0.3,
+      "previous": 0.5,
+      "when": "2026-11-25T13:30:12.159876+00:00",
+      "z": 0
+    },
+    "next": {
+      "forecast": null,
+      "previous": null,
+      "when": "2026-12-23T13:30:00+00:00",
+      "title": null
+    },
+    "yoy": {
+      "date": "2026-10-01",
+      "actual": "3.8%",
+      "forecast": null,
+      "previous": "3.7%",
+      "z": null,
+      "path": null,
+      "source": "official",
+      "period": "2026-10"
+    }
+  },
+  "nfp": {
+    "unit": "K",
+    "history": [
+      {
+        "date": "2025-06",
+        "value": -20,
+        "display": "-20K",
+        "yoy": null
+      },
+      {
+        "date": "2025-07",
+        "value": 64,
+        "display": "+64K",
+        "yoy": null
+      },
+      {
+        "date": "2025-08",
+        "value": -70,
+        "display": "-70K",
+        "yoy": null
+      },
+      {
+        "date": "2025-09",
+        "value": 76,
+        "display": "+76K",
+        "yoy": null
+      },
+      {
+        "date": "2025-10",
+        "value": -140,
+        "display": "-140K",
+        "yoy": null
+      },
+      {
+        "date": "2025-11",
+        "value": 41,
+        "display": "+41K",
+        "yoy": null
+      },
+      {
+        "date": "2025-12",
+        "value": -17,
+        "display": "-17K",
+        "yoy": null
+      },
+      {
+        "date": "2026-01",
+        "value": 160,
+        "display": "+160K",
+        "yoy": null
+      },
+      {
+        "date": "2026-02",
+        "value": -156,
+        "display": "-156K",
+        "yoy": null
+      },
+      {
+        "date": "2026-03",
+        "value": 214,
+        "display": "+214K",
+        "yoy": null
+      },
+      {
+        "date": "2026-04",
+        "value": 148,
+        "display": "+148K",
+        "yoy": null
+      },
+      {
+        "date": "2026-05",
+        "value": 63,
+        "display": "+63K",
+        "yoy": null
+      },
+      {
+        "date": "2026-06",
+        "value": 31,
+        "display": "+31K",
+        "yoy": null
+      },
+      {
+        "date": "2026-07",
+        "value": -10,
+        "display": "-10K",
+        "yoy": null
+      },
+      {
+        "date": "2026-08",
+        "value": 186,
+        "display": "+186K",
+        "yoy": null
+      },
+      {
+        "date": "2026-09",
+        "value": 3,
+        "display": "+3K",
+        "yoy": null
+      },
+      {
+        "date": "2026-10",
+        "value": 144,
+        "display": "+144K",
+        "yoy": null
+      },
+      {
+        "date": "2026-11",
+        "value": -6,
+        "display": "-6K",
+        "yoy": null
+      }
+    ],
+    "last": {
+      "actual": -6,
+      "forecast": 90,
+      "previous": 165,
+      "when": "2026-12-04T13:30:05.819879+00:00",
+      "z": -1.33
+    },
+    "next": null
+  },
+  "unemployment": {
+    "unit": "%",
+    "history": [
+      {
+        "date": "2025-05",
+        "value": 4.3,
+        "display": "4.3%",
+        "yoy": null
+      },
+      {
+        "date": "2025-06",
+        "value": 4.1,
+        "display": "4.1%",
+        "yoy": null
+      },
+      {
+        "date": "2025-07",
+        "value": 4.3,
+        "display": "4.3%",
+        "yoy": null
+      },
+      {
+        "date": "2025-08",
+        "value": 4.3,
+        "display": "4.3%",
+        "yoy": null
+      },
+      {
+        "date": "2025-09",
+        "value": 4.4,
+        "display": "4.4%",
+        "yoy": null
+      },
+      {
+        "date": "2025-11",
+        "value": 4.5,
+        "display": "4.5%",
+        "yoy": null
+      },
+      {
+        "date": "2025-12",
+        "value": 4.4,
+        "display": "4.4%",
+        "yoy": null
+      },
+      {
+        "date": "2026-01",
+        "value": 4.3,
+        "display": "4.3%",
+        "yoy": null
+      },
+      {
+        "date": "2026-02",
+        "value": 4.4,
+        "display": "4.4%",
+        "yoy": null
+      },
+      {
+        "date": "2026-03",
+        "value": 4.3,
+        "display": "4.3%",
+        "yoy": null
+      },
+      {
+        "date": "2026-04",
+        "value": 4.3,
+        "display": "4.3%",
+        "yoy": null
+      },
+      {
+        "date": "2026-05",
+        "value": 4.3,
+        "display": "4.3%",
+        "yoy": null
+      },
+      {
+        "date": "2026-06",
+        "value": 4.2,
+        "display": "4.2%",
+        "yoy": null
+      },
+      {
+        "date": "2026-07",
+        "value": 4.1,
+        "display": "4.1%",
+        "yoy": null
+      },
+      {
+        "date": "2026-08",
+        "value": 4.1,
+        "display": "4.1%",
+        "yoy": null
+      },
+      {
+        "date": "2026-09",
+        "value": 4.2,
+        "display": "4.2%",
+        "yoy": null
+      },
+      {
+        "date": "2026-10",
+        "value": 4.1,
+        "display": "4.1%",
+        "yoy": null
+      },
+      {
+        "date": "2026-11",
+        "value": 4,
+        "display": "4.0%",
+        "yoy": null
+      }
+    ],
+    "last": {
+      "actual": 4,
+      "forecast": 4.1,
+      "previous": 4.1,
+      "when": "2026-12-04T13:30:07.024265+00:00",
+      "z": -0.77
+    },
+    "next": null
+  },
+  "fed": {
+    "currentMid": 3.875,
+    "currentRange": {
+      "low": 3.75,
+      "high": 4,
+      "label": "3.75%–4.00%"
+    },
+    "note": "美联储公布的是 25bp 宽官方目标区间（如 3.75%–4.00%）。图中路径按期货隐含「最可能动作」逐步平移区间（维持 / ±25bp / ±50bp）。虚线为概率加权中枢，仅作参考。",
+    "meetings": [
+      {
+        "label": "Dec 8–9, 2026",
+        "date": "2026-12-09",
+        "probs": {
+          "CUT-25": 0,
+          "HIKE-25": 0.9855,
+          "HIKE-50": 0.0145,
+          "HOLD": 0
+        },
+        "expectedChange": 0.254,
+        "impliedMid": 4.129,
+        "modeOutcome": "HIKE-25",
+        "modeProb": 0.9855,
+        "modeBp": 25,
+        "targetRange": {
+          "low": 4,
+          "high": 4.25,
+          "label": "4.00%–4.25%"
+        }
+      },
+      {
+        "label": "Jan 26–27, 2027",
+        "date": "2027-01-27",
+        "probs": {
+          "CUT-25": 0,
+          "HIKE-25": 0.6855,
+          "HOLD": 0.3145
+        },
+        "expectedChange": 0.171,
+        "impliedMid": 4.3,
+        "modeOutcome": "HIKE-25",
+        "modeProb": 0.6855,
+        "modeBp": 25,
+        "targetRange": {
+          "low": 4.25,
+          "high": 4.5,
+          "label": "4.25%–4.50%"
+        }
+      },
+      {
+        "label": "Mar 16–17, 2027",
+        "date": "2027-03-17",
+        "probs": {
+          "CUT-25": 0,
+          "HIKE-25": 0.7086,
+          "HOLD": 0.2914
+        },
+        "expectedChange": 0.177,
+        "impliedMid": 4.477,
+        "modeOutcome": "HIKE-25",
+        "modeProb": 0.7086,
+        "modeBp": 25,
+        "targetRange": {
+          "low": 4.5,
+          "high": 4.75,
+          "label": "4.50%–4.75%"
+        }
+      }
+    ]
+  }
+}
