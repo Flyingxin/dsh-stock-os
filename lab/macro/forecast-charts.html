@@ -152,10 +152,13 @@
   </div>
 
   <script id="payload" type="application/json">{
-  "asOf": "2026-12-08T09:05:05.550Z",
+  "asOf": "2026-12-08T09:12:03.856Z",
   "sources": {
     "helious": "https://helious.io",
     "fedOdds": "https://predictionmarketspicks.com/data/fed-odds-api"
+  },
+  "storage": {
+    "dir": "C:\\Users\\wanghao\\.stock-os\\macro"
   },
   "cpi": {
     "unit": "MoM %",
@@ -668,7 +671,7 @@
       "high": 4,
       "label": "3.75%–4.00%"
     },
-    "note": "美联储公布的是 25bp 宽官方目标区间（如 3.75%–4.00%）。图中路径按期货隐含「最可能动作」逐步平移区间（维持 / ±25bp / ±50bp）。虚线为概率加权中枢，仅作参考。",
+    "note": "美联储公布的是 25bp 宽官方目标区间（如 3.75%–4.00%）。图中路径按期货隐含「最可能动作」逐步平移区间（维持 / ±25bp / ±50bp）。虚线为概率加权中枢，仅作参考。运行时数据保存在 ~/.stock-os/macro/。",
     "meetings": [
       {
         "label": "Dec 8–9, 2026",
@@ -859,43 +862,58 @@
       statusEl.className = 'status' + (kind ? ' ' + kind : '');
     }
 
-    function refreshEndpoints() {
+    function apiCandidates(kind) {
       const list = [];
-      if (location.pathname.includes('/stock-os/')) list.push('/stock-os/api/macro/refresh');
+      if (location.pathname.includes('/stock-os/')) list.push('/stock-os/api/macro/' + kind);
       if (location.protocol.startsWith('http')) {
-        list.push('/api/macro/refresh');
-        list.push('/api/refresh');
+        list.push('/api/macro/' + kind);
+        if (kind === 'refresh') list.push('/api/refresh');
+        if (kind === 'payload') list.push('/api/payload');
       }
-      list.push('http://127.0.0.1:8787/api/refresh');
+      list.push('http://127.0.0.1:8787/api/macro/' + kind);
+      if (kind === 'refresh') list.push('http://127.0.0.1:8787/api/refresh');
       return list;
+    }
+
+    async function fetchJson(urls, method) {
+      let lastErr = null;
+      for (const url of urls) {
+        try {
+          const res = await fetch(url, { method: method || 'GET', cache: 'no-store' });
+          const text = await res.text();
+          let json;
+          try { json = JSON.parse(text); } catch { throw new Error(text.slice(0, 180) || res.statusText); }
+          if (!res.ok) throw new Error(json.error || res.statusText);
+          return json.payload || json;
+        } catch (e) { lastErr = e; }
+      }
+      throw lastErr || new Error('request failed');
     }
 
     async function refresh() {
       refreshBtn.disabled = true;
-      setStatus('正在拉取最新数据…');
+      setStatus('正在拉取最新数据到 ~/.stock-os/macro …');
       try {
-        let lastErr = null;
-        let data = null;
-        for (const url of refreshEndpoints()) {
-          try {
-            const res = await fetch(url, { method: 'POST', cache: 'no-store' });
-            const text = await res.text();
-            let json;
-            try { json = JSON.parse(text); } catch { throw new Error(text.slice(0, 180) || res.statusText); }
-            if (!res.ok) throw new Error(json.error || res.statusText);
-            data = json.payload || json;
-            break;
-          } catch (e) { lastErr = e; }
-        }
-        if (!data) {
-          throw new Error((lastErr && lastErr.message ? lastErr.message + '。' : '') + '刷新失败：插件内需服务端 /stock-os/api/macro/refresh；本地可运行 node lab/macro/scripts/server.js');
-        }
+        const data = await fetchJson(apiCandidates('refresh'), 'POST');
         renderAll(data);
-        setStatus('已刷新 · ' + new Date(data.asOf).toLocaleString('zh-CN', { hour12: false }), 'ok');
+        const where = (data.storage && data.storage.dir) ? data.storage.dir : '~/.stock-os/macro';
+        setStatus('已刷新并写入 ' + where + ' · ' + new Date(data.asOf).toLocaleString('zh-CN', { hour12: false }), 'ok');
       } catch (e) {
         setStatus(String(e.message || e), 'err');
       } finally {
         refreshBtn.disabled = false;
+      }
+    }
+
+    async function boot() {
+      const embedded = JSON.parse(document.getElementById('payload').textContent);
+      try {
+        const live = await fetchJson(apiCandidates('payload'), 'GET');
+        renderAll(live);
+        setStatus('已加载 ~/.stock-os/macro 中的数据；可点右上角手动刷新', 'ok');
+      } catch (e) {
+        renderAll(embedded);
+        setStatus('尚未找到本地缓存，显示内置快照。请点「手动刷新」写入 ~/.stock-os/macro');
       }
     }
 
@@ -922,8 +940,7 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTide(); });
 
     refreshBtn.addEventListener('click', refresh);
-    renderAll(JSON.parse(document.getElementById('payload').textContent));
-    setStatus('点右上角可刷新；「美联储议息 / 美元潮汐」打开说明弹窗');
+    boot();
   </script>
 </body>
 </html>

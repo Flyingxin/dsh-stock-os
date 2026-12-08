@@ -4,6 +4,5 @@ node_modules/
 .DS_Store
 Thumbs.db
 
-# macro API raw dumps (keep built payload)
-lab/macro/cache/*
-!lab/macro/cache/macro-payload.json
+# macro runtime cache lives in ~/.stock-os/macro (not in package)
+lab/macro/cache/
