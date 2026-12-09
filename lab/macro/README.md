@@ -36,7 +36,8 @@ lab/macro/
 
 插件内点「手动刷新」→ `POST /stock-os/api/macro/refresh` → 写入 `~/.stock-os/macro`。
 
-美债页「手动刷新」→ `POST /stock-os/api/macro/treasury/refresh` → 写入 `treasury-issuance.json`。
+美债页「手动刷新」→ `POST /stock-os/api/macro/treasury/refresh` → 写入 `treasury-issuance.json`
+（含债务/GDP、利息/收入、Bills 存量占比、净融资/GDP，以及五巨头 CapEx 旁证）。
 
 命令行：
 

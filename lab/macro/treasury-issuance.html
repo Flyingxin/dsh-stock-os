@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>美债新发与到期 · 可流通券规模</title>
+  <title>美债压力仪表盘 · 新发/到期/利息/短债</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
@@ -17,6 +17,9 @@
       --coral: #c45c26;
       --gold: #c9a227;
       --sky: #2a6f97;
+      --ok: #0f6e6a;
+      --elevated: #b5811a;
+      --high: #c45c26;
       --issue: #0f6e6a;
       --redeem: #c45c26;
       --bills: #2a6f97;
@@ -24,303 +27,199 @@
       --bonds: #c9a227;
       --other: #8a7a68;
     }
-
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
     body {
       font-family: "Outfit", sans-serif;
       color: var(--ink);
       background:
-        radial-gradient(ellipse 90% 60% at 10% -10%, rgba(42, 111, 151, 0.18), transparent 55%),
-        radial-gradient(ellipse 70% 50% at 95% 5%, rgba(15, 110, 106, 0.16), transparent 50%),
+        radial-gradient(ellipse 90% 60% at 10% -10%, rgba(42, 111, 151, 0.16), transparent 55%),
+        radial-gradient(ellipse 70% 50% at 95% 5%, rgba(196, 92, 38, 0.10), transparent 50%),
         linear-gradient(165deg, #f7f4ec 0%, #ebe4d6 45%, #e2ddd3 100%);
       min-height: 100vh;
       line-height: 1.55;
     }
-
-    .wrap {
-      max-width: 1080px;
-      margin: 0 auto;
-      padding: 16px 18px 48px;
-    }
-
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 16px 18px 48px; }
     .toolbar {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      background: rgba(247, 244, 236, 0.92);
-      backdrop-filter: blur(6px);
-      border-bottom: 1px solid var(--line);
-      padding: 10px 0 12px;
-      margin-bottom: 8px;
+      position: sticky; top: 0; z-index: 20;
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; flex-wrap: wrap;
+      background: rgba(247, 244, 236, 0.92); backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--line); padding: 10px 0 12px; margin-bottom: 8px;
     }
-
     .toolbar h1 {
-      font-family: "DM Serif Display", serif;
-      font-weight: 400;
-      font-size: 1.25rem;
-      line-height: 1.2;
+      font-family: "DM Serif Display", serif; font-weight: 400;
+      font-size: 1.25rem; line-height: 1.2;
     }
-
     .actions { display: flex; gap: 6px; flex-wrap: wrap; }
-
     .btn {
-      font-family: inherit;
-      font-size: 0.78rem;
-      font-weight: 600;
-      padding: 7px 11px;
-      cursor: pointer;
-      border: 1px solid var(--ink);
+      font-family: inherit; font-size: 0.78rem; font-weight: 600;
+      padding: 7px 11px; cursor: pointer; border: 1px solid var(--ink);
     }
     .btn-primary { background: var(--ink); color: #f3f0e8; }
     .btn-ghost { background: transparent; color: var(--ink); }
     .btn:disabled { opacity: 0.55; cursor: wait; }
-
-    .status {
-      font-size: 0.72rem;
-      color: var(--ink-soft);
-      min-height: 1.2em;
-      margin-bottom: 14px;
-    }
+    .status { font-size: 0.72rem; color: var(--ink-soft); min-height: 1.2em; margin-bottom: 14px; }
     .status.err { color: var(--coral); }
     .status.ok { color: var(--teal); }
 
-    header.hero {
-      padding: 12px 0 28px;
-      border-bottom: 1px solid var(--line);
-      margin-bottom: 28px;
-      animation: rise 0.7s ease both;
-    }
-
+    .hero { padding: 8px 0 24px; border-bottom: 1px solid var(--line); margin-bottom: 24px; }
     .eyebrow {
-      display: inline-block;
-      font-size: 12px;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--teal);
-      font-weight: 600;
-      margin-bottom: 14px;
+      display: inline-block; font-size: 12px; letter-spacing: 0.18em;
+      text-transform: uppercase; color: var(--teal); font-weight: 600; margin-bottom: 10px;
     }
-
     .hero-title {
       font-family: "DM Serif Display", serif;
-      font-size: clamp(2.1rem, 5vw, 3.2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.1;
-      max-width: 18ch;
+      font-size: clamp(1.9rem, 4.5vw, 2.8rem);
+      font-weight: 400; letter-spacing: -0.02em; line-height: 1.12; max-width: 18ch;
     }
+    .hero-title em { font-style: italic; color: var(--coral); }
+    .lead { margin-top: 12px; max-width: 44rem; color: var(--ink-soft); font-size: 0.98rem; font-weight: 300; }
 
-    .hero-title em {
-      font-style: italic;
-      color: var(--coral);
-    }
-
-    .lead {
-      margin-top: 16px;
-      max-width: 42rem;
-      color: var(--ink-soft);
-      font-size: 1.05rem;
-      font-weight: 300;
-    }
-
-    section {
-      margin-bottom: 44px;
-      animation: rise 0.75s ease both;
-    }
-    section:nth-of-type(1) { animation-delay: 0.06s; }
-    section:nth-of-type(2) { animation-delay: 0.12s; }
-    section:nth-of-type(3) { animation-delay: 0.18s; }
-    section:nth-of-type(4) { animation-delay: 0.24s; }
-
+    section { margin-bottom: 36px; }
     h2 {
-      font-family: "DM Serif Display", serif;
-      font-size: 1.55rem;
-      font-weight: 400;
-      margin-bottom: 8px;
+      font-family: "DM Serif Display", serif; font-size: 1.4rem;
+      font-weight: 400; margin-bottom: 6px;
     }
+    .sub { color: var(--ink-soft); font-size: 0.9rem; margin-bottom: 14px; max-width: 44rem; }
 
-    .sub {
-      color: var(--ink-soft);
-      font-size: 0.95rem;
-      margin-bottom: 20px;
-      max-width: 42rem;
+    .gauge-row {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px;
     }
-
-    .kpi-row {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-      margin-bottom: 28px;
+    .gauge {
+      background: rgba(255,255,255,0.58); border: 1px solid var(--line); padding: 14px 14px 12px;
+      border-top: 3px solid var(--line);
     }
-
-    .kpi {
-      background: rgba(255, 255, 255, 0.55);
-      border: 1px solid var(--line);
-      padding: 16px 16px 14px;
+    .gauge.ok { border-top-color: var(--ok); }
+    .gauge.elevated { border-top-color: var(--elevated); }
+    .gauge.high { border-top-color: var(--high); }
+    .gauge .lab {
+      font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--ink-soft); font-weight: 600; margin-bottom: 6px;
     }
-
-    .kpi .lab {
-      font-size: 0.72rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--ink-soft);
-      font-weight: 600;
-      margin-bottom: 8px;
+    .gauge .val {
+      font-family: "DM Serif Display", serif; font-size: 1.65rem; line-height: 1; margin-bottom: 6px;
     }
-
-    .kpi .val {
-      font-family: "DM Serif Display", serif;
-      font-size: 1.7rem;
-      line-height: 1;
-      margin-bottom: 6px;
+    .gauge .hint { font-size: 0.74rem; color: var(--ink-soft); }
+    .badge {
+      display: inline-block; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; padding: 2px 6px; margin-top: 8px;
     }
-
-    .kpi .hint { font-size: 0.78rem; color: var(--ink-soft); }
-    .kpi .val.issue { color: var(--teal-deep); }
-    .kpi .val.redeem { color: var(--coral); }
-    .kpi .val.net { color: var(--sky); }
+    .badge.ok { background: rgba(15,110,106,0.12); color: var(--ok); }
+    .badge.elevated { background: rgba(181,129,26,0.14); color: #8a6410; }
+    .badge.high { background: rgba(196,92,38,0.14); color: var(--high); }
+    .badge.unknown { background: rgba(12,26,36,0.06); color: var(--ink-soft); }
 
     .panel {
-      background: rgba(255, 255, 255, 0.5);
-      border: 1px solid var(--line);
-      padding: 18px 16px 12px;
+      background: rgba(255,255,255,0.5); border: 1px solid var(--line); padding: 16px 14px 10px;
+      margin-bottom: 12px;
     }
-
     .panel-head {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 10px;
-      margin-bottom: 10px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline;
+      gap: 8px; margin-bottom: 8px;
     }
-
-    .legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      font-size: 0.8rem;
-      color: var(--ink-soft);
+    .panel-head h3 {
+      font-family: "DM Serif Display", serif; font-size: 1.1rem; font-weight: 400;
     }
-
-    .legend span {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .swatch {
-      width: 11px;
-      height: 11px;
-      display: inline-block;
-    }
-
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.75rem; color: var(--ink-soft); }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 10px; height: 10px; display: inline-block; }
     .chart-wrap { width: 100%; overflow-x: auto; }
+    svg.chart { width: 100%; height: auto; display: block; min-width: 520px; }
 
-    svg.chart {
-      width: 100%;
-      height: auto;
-      display: block;
-      min-width: 560px;
-    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
     .tip {
-      position: fixed;
-      z-index: 30;
-      pointer-events: none;
-      background: var(--ink);
-      color: #f7f4ec;
-      font-size: 0.78rem;
-      padding: 8px 10px;
-      border-radius: 2px;
-      opacity: 0;
-      transform: translateY(4px);
-      transition: opacity 0.12s ease, transform 0.12s ease;
-      max-width: 240px;
-      line-height: 1.4;
+      position: fixed; z-index: 30; pointer-events: none;
+      background: var(--ink); color: #f7f4ec; font-size: 0.78rem;
+      padding: 8px 10px; border-radius: 2px; opacity: 0;
+      transform: translateY(4px); transition: opacity .12s ease, transform .12s ease;
+      max-width: 260px; line-height: 1.4;
     }
-
-    .tip.on {
-      opacity: 1;
-      transform: translateY(0);
-    }
+    .tip.on { opacity: 1; transform: translateY(0); }
 
     table.years {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.86rem;
-      background: rgba(255, 255, 255, 0.4);
-      border: 1px solid var(--line);
+      width: 100%; border-collapse: collapse; font-size: 0.82rem;
+      background: rgba(255,255,255,0.4); border: 1px solid var(--line);
     }
-
-    table.years th,
-    table.years td {
-      padding: 10px 12px;
-      text-align: right;
-      border-bottom: 1px solid var(--line);
-      white-space: nowrap;
+    table.years th, table.years td {
+      padding: 9px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap;
     }
-
-    table.years th:first-child,
-    table.years td:first-child {
-      text-align: left;
-      font-weight: 600;
-    }
-
+    table.years th:first-child, table.years td:first-child { text-align: left; font-weight: 600; }
     table.years th {
-      font-size: 0.72rem;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--ink-soft);
-      font-weight: 600;
-      background: rgba(255, 255, 255, 0.35);
+      font-size: 0.68rem; letter-spacing: 0.05em; text-transform: uppercase;
+      color: var(--ink-soft); font-weight: 600; background: rgba(255,255,255,0.35);
     }
-
     table.years tr:last-child td { border-bottom: none; }
-    table.years tr:hover td { background: rgba(15, 110, 106, 0.06); }
+    table.years tr:hover td { background: rgba(15,110,106,0.06); }
 
     .note-box {
-      margin-top: 14px;
-      font-size: 0.82rem;
-      color: var(--ink-soft);
-      background: rgba(255, 255, 255, 0.4);
-      border: 1px solid var(--line);
-      padding: 12px 14px;
+      margin-top: 12px; font-size: 0.8rem; color: var(--ink-soft);
+      background: rgba(255,255,255,0.4); border: 1px solid var(--line); padding: 12px 14px;
     }
-
     footer {
-      margin-top: 8px;
-      padding-top: 20px;
-      border-top: 1px solid var(--line);
-      font-size: 0.78rem;
-      color: var(--ink-soft);
-      line-height: 1.5;
+      margin-top: 8px; padding-top: 18px; border-top: 1px solid var(--line);
+      font-size: 0.75rem; color: var(--ink-soft); line-height: 1.5;
     }
+    .lvl-ok { color: var(--ok); font-weight: 600; }
+    .lvl-elevated { color: #8a6410; font-weight: 600; }
+    .lvl-high { color: var(--high); font-weight: 600; }
 
-    @keyframes rise {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
+    .guide-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;
     }
-
-    @media (max-width: 800px) {
-      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .guide-card {
+      background: rgba(255,255,255,0.55); border: 1px solid var(--line); padding: 14px 14px 12px;
     }
+    .guide-card h3 {
+      font-size: 0.95rem; font-weight: 600; margin-bottom: 4px;
+    }
+    .guide-card .meaning {
+      font-size: 0.78rem; color: var(--ink-soft); margin-bottom: 10px;
+    }
+    .guide-card .now {
+      font-family: "DM Serif Display", serif; font-size: 1.25rem; margin-bottom: 4px;
+    }
+    .guide-card .read {
+      font-size: 0.8rem; color: var(--ink); margin: 8px 0 10px; line-height: 1.45;
+    }
+    .ruler {
+      position: relative; height: 10px; border-radius: 2px; margin: 14px 0 22px;
+      background: linear-gradient(90deg,
+        rgba(15,110,106,0.55) 0%,
+        rgba(181,129,26,0.55) 45%,
+        rgba(196,92,38,0.65) 100%);
+    }
+    .ruler .mark {
+      position: absolute; top: 14px; transform: translateX(-50%);
+      font-size: 0.62rem; color: var(--ink-soft); white-space: nowrap; text-align: center;
+    }
+    .ruler .mark::before {
+      content: ''; position: absolute; top: -14px; left: 50%; width: 1px; height: 10px;
+      background: rgba(12,26,36,0.35); transform: translateX(-50%);
+    }
+    .ruler .needle {
+      position: absolute; top: -5px; width: 0; height: 0;
+      border-left: 5px solid transparent; border-right: 5px solid transparent;
+      border-top: 8px solid var(--ink); transform: translateX(-50%);
+    }
+    .band-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .band-pill {
+      font-size: 0.68rem; padding: 3px 7px; border: 1px solid var(--line); background: rgba(255,255,255,0.5);
+    }
+    .band-pill strong { font-weight: 700; }
 
+    @media (max-width: 860px) {
+      .gauge-row, .grid-2, .guide-grid { grid-template-columns: 1fr 1fr; }
+    }
     @media (max-width: 520px) {
-      .kpi-row { grid-template-columns: 1fr; }
+      .gauge-row, .grid-2, .guide-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="toolbar">
-      <h1>美债新发与到期</h1>
+      <h1>美债压力仪表盘</h1>
       <div class="actions">
         <button class="btn btn-ghost" id="btn-back" type="button">宏观首页</button>
         <button class="btn btn-primary" id="refresh" type="button">手动刷新</button>
@@ -329,131 +228,143 @@
     <div class="status" id="status"></div>
 
     <header class="hero">
-      <div class="eyebrow">U.S. Treasury · Marketable</div>
-      <div class="hero-title">美债<em>新发</em>与<em>到期</em></div>
+      <div class="eyebrow">Debt stress · not just gross issuance</div>
+      <div class="hero-title">美债压力<em>到什么程度</em></div>
       <p class="lead" id="lead">
-        可流通国债（Bills / Notes / Bonds）面值口径的年度总发行与总兑付。
-        数据来自财政部 Daily Treasury Statement Table III-A，保存在 ~/.stock-os/macro。
+        不看「发了多少张票」，而看：债务/GDP、利息吃掉多少税收、短债滚多少、净加杠杆多快。
+        AI 相关融资不在联邦科目里，下方用科技巨头 CapEx / 债券发行作旁证。
       </p>
     </header>
 
     <section>
-      <div class="kpi-row" id="kpis"></div>
+      <h2>当前压力灯</h2>
+      <p class="sub" id="gauge-sub">对照 CBO / 历史峰值 / Maastricht 经验区间，不是信用评级。</p>
+      <div class="gauge-row" id="gauges"></div>
+    </section>
+
+    <section>
+      <h2>怎么读：衡量标准</h2>
+      <p class="sub" id="guide-disclaimer">先看「现在落在哪一档」，再对照历史锚点。</p>
+      <div class="guide-grid" id="guides"></div>
+      <div class="note-box" id="guide-note">
+        美元债以本币发行，典型风险不是「还不起本金」，而是利息挤占财政、展期变贵、政策空间变窄。
+      </div>
+    </section>
+
+    <section>
+      <h2>压力趋势</h2>
+      <p class="sub">四条主线：杠杆水平、付息负担、短债依赖、加杠杆速度。</p>
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head"><h3>债务 / GDP</h3></div>
+          <div class="chart-wrap"><svg class="chart" id="chartDebtGdp" viewBox="0 0 500 220"></svg></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>利息 / 财政收入</h3></div>
+          <div class="chart-wrap"><svg class="chart" id="chartIntRcpt" viewBox="0 0 500 220"></svg></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Bills 占可流通存量</h3></div>
+          <div class="chart-wrap"><svg class="chart" id="chartBills" viewBox="0 0 500 220"></svg></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>净融资 / GDP</h3></div>
+          <div class="chart-wrap"><svg class="chart" id="chartNetGdp" viewBox="0 0 500 220"></svg></div>
+        </div>
+      </div>
+      <div style="overflow-x:auto; margin-top: 8px;">
+        <table class="years" id="stressTable"></table>
+      </div>
+    </section>
+
+    <section>
+      <h2>AI 相关融资（旁证）</h2>
+      <p class="sub" id="ai-sub">联邦债务没有 AI 分类。左侧为五巨头 CapEx（算力/云建设需求）；右侧为公开研究整理的债券发行近似值。</p>
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head">
+            <h3>五巨头 CapEx（$bn）</h3>
+            <div class="legend">
+              <span><i class="swatch" style="background:#2a6f97"></i>合计</span>
+            </div>
+          </div>
+          <div class="chart-wrap"><svg class="chart" id="chartAiCapex" viewBox="0 0 500 240"></svg></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>五巨头公募债发行（近似 $bn）</h3></div>
+          <div class="chart-wrap"><svg class="chart" id="chartAiBond" viewBox="0 0 500 240"></svg></div>
+        </div>
+      </div>
+      <div class="note-box" id="ai-note">
+        CapEx 来自 SEC 现金流（或本地兜底）；债券发行量为 CEPR 等公开研究近似，不能与美债毛发行直接相加。
+      </div>
+    </section>
+
+    <section>
+      <h2>流水对照（毛发行 vs 到期）</h2>
+      <p class="sub">这是展期吞吐量，不是危机本身——Bills 滚动会把两边都放大。</p>
       <div class="panel">
         <div class="panel-head">
-          <h2 style="margin:0;font-size:1.25rem;">年度新发 vs 到期</h2>
+          <h3>年度新发 vs 到期（$T）</h3>
           <div class="legend">
-            <span><i class="swatch" style="background:var(--issue)"></i>新发 Issues</span>
-            <span><i class="swatch" style="background:var(--redeem)"></i>到期/兑付 Redemptions</span>
+            <span><i class="swatch" style="background:var(--issue)"></i>新发</span>
+            <span><i class="swatch" style="background:var(--redeem)"></i>到期</span>
           </div>
         </div>
-        <p class="sub" style="margin-bottom:8px;">毛额（gross）——短期 Bills 滚动发行会把两边都推得很大；净融资 ≈ 新发 − 到期。</p>
-        <div class="chart-wrap">
-          <svg class="chart" id="barChart" viewBox="0 0 1000 360" role="img" aria-label="年度新发与到期柱状图"></svg>
-        </div>
+        <div class="chart-wrap"><svg class="chart" id="barChart" viewBox="0 0 1000 320"></svg></div>
       </div>
     </section>
 
-    <section>
-      <div class="panel">
-        <div class="panel-head">
-          <h2 style="margin:0;font-size:1.25rem;">新发结构 · Bills / Notes / Bonds</h2>
-          <div class="legend">
-            <span><i class="swatch" style="background:var(--bills)"></i>Bills</span>
-            <span><i class="swatch" style="background:var(--notes)"></i>Notes</span>
-            <span><i class="swatch" style="background:var(--bonds)"></i>Bonds</span>
-            <span><i class="swatch" style="background:var(--other)"></i>Other</span>
-          </div>
-        </div>
-        <p class="sub" style="margin-bottom:8px;">近年发行高度偏向短端：Bills 常占毛发行额八成左右。</p>
-        <div class="chart-wrap">
-          <svg class="chart" id="stackChart" viewBox="0 0 1000 360" role="img" aria-label="新发券种结构堆叠图"></svg>
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <div class="panel">
-        <div class="panel-head">
-          <h2 style="margin:0;font-size:1.25rem;">净融资（新发 − 到期）</h2>
-        </div>
-        <p class="sub" style="margin-bottom:8px;">近似对应可流通存量扩张；2020 疫情财赤高峰最明显。</p>
-        <div class="chart-wrap">
-          <svg class="chart" id="netChart" viewBox="0 0 1000 280" role="img" aria-label="净融资折线图"></svg>
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <h2>年度明细（万亿美元）</h2>
-      <p class="sub">单位：万亿美元（trillion USD），面值；四舍五入到小数点后两位。</p>
-      <div style="overflow-x:auto;">
-        <table class="years" id="table"></table>
-      </div>
-      <div class="note-box">
-        <strong>读数提示：</strong>
-        毛发行/毛到期远大于净融资，是因为 Bills（4/8/13/26/52 周）频繁展期——同一年内同一笔短债可能多次计入发行与兑付。
-        看财政融资压力，优先看净额与中长期（Notes + Bonds）发行，而不是 Bills 毛额。
-      </div>
-    </section>
-
-    <footer id="footer">
-      来源：U.S. Treasury Fiscal Data · Daily Treasury Statement · Public Debt Transactions（可流通券）。
-      运行时数据：~/.stock-os/macro/treasury-issuance.json
-    </footer>
+    <footer id="footer">数据目录：~/.stock-os/macro/treasury-issuance.json</footer>
   </div>
-
   <div class="tip" id="tip"></div>
 
-  <script id="payload" type="application/json">
-  {
-    "asOf": "2026-11-30",
-    "refreshedAt": null,
-    "unit": "trillion_usd",
-    "scope": "US Treasury marketable securities (DTS Table III-A)",
-    "storage": { "dir": "~/.stock-os/macro" },
-    "years": [
-      { "year": 2019, "issues": 12.10, "redemptions": 11.03, "net": 1.06, "issues_bills": 9.14, "issues_notes": 2.68, "issues_bonds": 0.25, "issues_other": 0.03, "red_bills": 9.06, "red_notes": 1.94, "red_bonds": 0.03, "partial": false },
-      { "year": 2020, "issues": 20.97, "redemptions": 16.67, "net": 4.30, "issues_bills": 17.06, "issues_notes": 3.39, "issues_bonds": 0.51, "issues_other": 0.02, "red_bills": 14.51, "red_notes": 2.13, "red_bonds": 0.03, "partial": false },
-      { "year": 2021, "issues": 19.61, "redemptions": 18.00, "net": 1.61, "issues_bills": 14.37, "issues_notes": 4.42, "issues_bonds": 0.72, "issues_other": 0.10, "red_bills": 15.57, "red_notes": 2.37, "red_bonds": 0.06, "partial": false },
-      { "year": 2022, "issues": 16.86, "redemptions": 15.52, "net": 1.35, "issues_bills": 12.90, "issues_notes": 3.31, "issues_bonds": 0.52, "issues_other": 0.13, "red_bills": 12.98, "red_notes": 2.52, "red_bonds": 0.02, "partial": false },
-      { "year": 2023, "issues": 22.76, "redemptions": 20.33, "net": 2.43, "issues_bills": 19.18, "issues_notes": 3.06, "issues_bonds": 0.45, "issues_other": 0.06, "red_bills": 17.20, "red_notes": 3.09, "red_bonds": 0.04, "partial": false },
-      { "year": 2024, "issues": 29.38, "redemptions": 27.48, "net": 1.91, "issues_bills": 24.66, "issues_notes": 4.17, "issues_bonds": 0.50, "issues_other": 0.05, "red_bills": 24.15, "red_notes": 3.30, "red_bonds": 0.03, "partial": false },
-      { "year": 2025, "issues": 30.57, "redemptions": 28.58, "net": 1.99, "issues_bills": 25.68, "issues_notes": 4.30, "issues_bonds": 0.52, "issues_other": 0.06, "red_bills": 25.32, "red_notes": 3.14, "red_bonds": 0.11, "partial": false },
-      { "year": 2026, "issues": 30.85, "redemptions": 28.62, "net": 2.23, "issues_bills": 26.27, "issues_notes": 4.03, "issues_bonds": 0.48, "issues_other": 0.07, "red_bills": 25.21, "red_notes": 3.26, "red_bonds": 0.15, "partial": true }
-    ]
-  }
-  </script>
-
+  <script id="payload" type="application/json">{"asOf":null,"years":[],"stress":{"series":[],"latest":null},"aiFinance":{}}</script>
   <script>
     const tip = document.getElementById('tip');
     const statusEl = document.getElementById('status');
     const refreshBtn = document.getElementById('refresh');
-    let YEARS = [];
+    let DATA = null;
 
     function showTip(html, ev) {
       tip.innerHTML = html;
       tip.classList.add('on');
-      const x = Math.min(ev.clientX + 14, window.innerWidth - 220);
-      const y = Math.min(ev.clientY + 14, window.innerHeight - 80);
-      tip.style.left = x + 'px';
-      tip.style.top = y + 'px';
+      tip.style.left = Math.min(ev.clientX + 14, window.innerWidth - 240) + 'px';
+      tip.style.top = Math.min(ev.clientY + 14, window.innerHeight - 80) + 'px';
     }
     function hideTip() { tip.classList.remove('on'); }
-
-    function fmt(n) { return Number(n).toFixed(2); }
-    function yearLabel(d) { return d.partial ? d.year + '*' : String(d.year); }
-
+    function fmt(n, d = 1) { return n == null || Number.isNaN(n) ? '—' : Number(n).toFixed(d); }
     function setStatus(msg, kind) {
       statusEl.textContent = msg || '';
       statusEl.className = 'status' + (kind ? ' ' + kind : '');
     }
+    function levelLabel(lv) {
+      return lv === 'high' ? '偏紧' : lv === 'elevated' ? '抬升' : lv === 'ok' ? '温和' : '—';
+    }
+
+    const VALUE_KEYS = {
+      debtGdp: 'debtGdpPct',
+      interestReceipts: 'interestReceiptsPct',
+      billsShare: 'billsSharePct',
+      netGdp: 'netGdpPct',
+    };
+
+    function rulerHtml(metric, value) {
+      const anchors = metric.anchors || [];
+      const maxAnchor = Math.max(...anchors.map((a) => a.value), value || 0, 1);
+      const scaleMax = maxAnchor * 1.15;
+      const marks = anchors.map((a) => {
+        const left = Math.min(100, Math.max(0, (100 * a.value) / scaleMax));
+        return `<span class="mark" style="left:${left}%">${a.value}${metric.unit}<br>${a.label}</span>`;
+      }).join('');
+      const needle = value == null ? '' :
+        `<span class="needle" style="left:${Math.min(100, Math.max(0, (100 * value) / scaleMax))}%"></span>`;
+      return `<div class="ruler">${needle}${marks}</div>`;
+    }
 
     function apiCandidates(kind) {
       const list = [];
-      if (location.pathname.includes('/stock-os/')) {
-        list.push('/stock-os/api/macro/treasury/' + kind);
-      }
+      if (location.pathname.includes('/stock-os/')) list.push('/stock-os/api/macro/treasury/' + kind);
       if (location.protocol.startsWith('http')) {
         list.push('/api/macro/treasury/' + kind);
         list.push('/api/treasury/' + kind);
@@ -478,197 +389,289 @@
       throw lastErr || new Error('request failed');
     }
 
-    function axisY(svg, x0, y0, h, max, ticks) {
-      for (let i = 0; i <= ticks; i++) {
-        const v = (max / ticks) * i;
+    function lineChart(svgId, points, { yFmt = (v) => v.toFixed(0), color = '#2a6f97', unit = '%' } = {}) {
+      const svg = document.getElementById(svgId);
+      svg.innerHTML = '';
+      const vals = points.map((p) => p.v).filter((v) => v != null);
+      if (!vals.length) {
+        svg.insertAdjacentHTML('beforeend', `<text x="20" y="40" fill="#3a4f5c" font-size="12">暂无数据</text>`);
+        return;
+      }
+      const min = Math.min(...vals, 0);
+      const max = Math.max(...vals);
+      const pad = (max - min) * 0.12 || 1;
+      const yMin = min - pad * 0.2;
+      const yMax = max + pad;
+      const x0 = 42, y0 = 16, w = 440, h = 160;
+      const n = points.length;
+      const step = w / Math.max(n - 1, 1);
+      const yOf = (v) => y0 + h - ((v - yMin) / (yMax - yMin)) * h;
+      for (let i = 0; i < 4; i++) {
+        const v = yMin + (yMax - yMin) * (i / 3);
+        const y = yOf(v);
+        svg.insertAdjacentHTML('beforeend', `
+          <line x1="${x0}" y1="${y}" x2="${x0 + w}" y2="${y}" stroke="rgba(12,26,36,0.08)" />
+          <text x="${x0 - 6}" y="${y + 3}" text-anchor="end" fill="#3a4f5c" font-size="10">${yFmt(v)}</text>
+        `);
+      }
+      const usable = points.map((p, i) => ({ ...p, i, x: x0 + step * i, y: p.v == null ? null : yOf(p.v) }));
+      let d = '';
+      usable.forEach((p) => {
+        if (p.y == null) return;
+        d += (d ? ' L ' : ' M ') + p.x + ' ' + p.y;
+      });
+      if (d) {
+        svg.insertAdjacentHTML('beforeend', `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.4" />`);
+      }
+      usable.forEach((p) => {
+        if (p.y == null) return;
+        svg.insertAdjacentHTML('beforeend', `
+          <circle class="pt" data-label="${p.label}" data-v="${p.v}" cx="${p.x}" cy="${p.y}" r="4" fill="${color}"></circle>
+          <text x="${p.x}" y="${y0 + h + 22}" text-anchor="middle" fill="#0c1a24" font-size="10" font-weight="600">${String(p.label).slice(2)}</text>
+        `);
+      });
+      svg.querySelectorAll('circle.pt').forEach((el) => {
+        el.addEventListener('mousemove', (ev) => {
+          showTip(`<b>${el.dataset.label}</b><br>${fmt(Number(el.dataset.v), 1)}${unit}`, ev);
+        });
+        el.addEventListener('mouseleave', hideTip);
+      });
+    }
+
+    function barPair(svgId, years) {
+      const svg = document.getElementById(svgId);
+      svg.innerHTML = '';
+      if (!years.length) return;
+      const max = Math.ceil(Math.max(...years.map((d) => Math.max(d.issues, d.redemptions))) / 5) * 5 || 5;
+      const x0 = 48, y0 = 16, w = 920, h = 250;
+      const groupW = w / years.length;
+      const barW = groupW * 0.3;
+      for (let i = 0; i <= 5; i++) {
+        const v = (max / 5) * i;
         const y = y0 + h - (v / max) * h;
         svg.insertAdjacentHTML('beforeend', `
           <line x1="${x0}" y1="${y}" x2="980" y2="${y}" stroke="rgba(12,26,36,0.08)" />
-          <text x="${x0 - 8}" y="${y + 4}" text-anchor="end" fill="#3a4f5c" font-size="11" font-family="Outfit,sans-serif">${v.toFixed(0)}</text>
+          <text x="${x0 - 6}" y="${y + 3}" text-anchor="end" fill="#3a4f5c" font-size="11">${v}</text>
         `);
       }
-    }
-
-    function drawBars() {
-      const svg = document.getElementById('barChart');
-      svg.innerHTML = '';
-      const max = Math.ceil(Math.max(...YEARS.map((d) => Math.max(d.issues, d.redemptions))) / 5) * 5 || 5;
-      const x0 = 48, y0 = 20, w = 920, h = 280;
-      const n = YEARS.length;
-      const groupW = w / n;
-      const barW = groupW * 0.32;
-      axisY(svg, x0, y0, h, max, 6);
-      YEARS.forEach((d, i) => {
+      years.forEach((d, i) => {
         const cx = x0 + groupW * i + groupW / 2;
         const ih = (d.issues / max) * h;
         const rh = (d.redemptions / max) * h;
         svg.insertAdjacentHTML('beforeend', `
-          <rect class="bar" data-kind="issues" data-i="${i}" x="${cx - barW - 3}" y="${y0 + h - ih}" width="${barW}" height="${ih}" fill="#0f6e6a" opacity="0.92"></rect>
-          <rect class="bar" data-kind="red" data-i="${i}" x="${cx + 3}" y="${y0 + h - rh}" width="${barW}" height="${rh}" fill="#c45c26" opacity="0.92"></rect>
-          <text x="${cx}" y="${y0 + h + 22}" text-anchor="middle" fill="#0c1a24" font-size="12" font-family="Outfit,sans-serif" font-weight="600">${yearLabel(d)}</text>
+          <rect x="${cx - barW - 2}" y="${y0 + h - ih}" width="${barW}" height="${ih}" fill="#0f6e6a" opacity="0.9"></rect>
+          <rect x="${cx + 2}" y="${y0 + h - rh}" width="${barW}" height="${rh}" fill="#c45c26" opacity="0.9"></rect>
+          <text x="${cx}" y="${y0 + h + 22}" text-anchor="middle" fill="#0c1a24" font-size="11" font-weight="600">${d.year}${d.partial ? '*' : ''}</text>
         `);
-      });
-      svg.insertAdjacentHTML('beforeend', `<text x="16" y="14" fill="#3a4f5c" font-size="11" font-family="Outfit,sans-serif">$T</text>`);
-      svg.querySelectorAll('rect.bar').forEach((el) => {
-        el.addEventListener('mousemove', (ev) => {
-          const d = YEARS[+el.dataset.i];
-          const kind = el.dataset.kind === 'issues' ? '新发' : '到期';
-          const val = el.dataset.kind === 'issues' ? d.issues : d.redemptions;
-          showTip(`<b>${d.year}${d.partial ? ' YTD' : ''}</b><br>${kind}：$${fmt(val)}T<br>净融资：$${fmt(d.net)}T`, ev);
-        });
-        el.addEventListener('mouseleave', hideTip);
       });
     }
 
-    function drawStack() {
-      const svg = document.getElementById('stackChart');
+    function stackBars(svgId, rows, keys, colors) {
+      const svg = document.getElementById(svgId);
       svg.innerHTML = '';
-      const max = Math.ceil(Math.max(...YEARS.map((d) => d.issues)) / 5) * 5 || 5;
-      const x0 = 48, y0 = 20, w = 920, h = 280;
-      const n = YEARS.length;
-      const groupW = w / n;
-      const barW = groupW * 0.5;
-      const colors = [
-        ['issues_bills', '#2a6f97', 'Bills'],
-        ['issues_notes', '#0f6e6a', 'Notes'],
-        ['issues_bonds', '#c9a227', 'Bonds'],
-        ['issues_other', '#8a7a68', 'Other'],
-      ];
-      axisY(svg, x0, y0, h, max, 6);
-      YEARS.forEach((d, i) => {
+      if (!rows.length) {
+        svg.insertAdjacentHTML('beforeend', `<text x="20" y="40" fill="#3a4f5c" font-size="12">暂无数据</text>`);
+        return;
+      }
+      const totals = rows.map((r) => keys.reduce((s, k) => s + (Number(r[k]) || 0), 0));
+      const max = Math.max(...totals, 1) * 1.08;
+      const x0 = 42, y0 = 16, w = 440, h = 180;
+      const groupW = w / rows.length;
+      const barW = groupW * 0.55;
+      rows.forEach((r, i) => {
         const cx = x0 + groupW * i + groupW / 2;
         let y = y0 + h;
-        colors.forEach(([key, color, label]) => {
-          const v = d[key] || 0;
+        keys.forEach((k, ki) => {
+          const v = Number(r[k]) || 0;
           const bh = (v / max) * h;
           y -= bh;
           svg.insertAdjacentHTML('beforeend', `
-            <rect class="sbar" data-i="${i}" data-key="${key}" data-label="${label}" x="${cx - barW / 2}" y="${y}" width="${barW}" height="${Math.max(bh, 0)}" fill="${color}" opacity="0.95"></rect>
+            <rect x="${cx - barW / 2}" y="${y}" width="${barW}" height="${Math.max(bh, 0)}" fill="${colors[ki]}" opacity="0.92"
+              class="sbar" data-y="${r.year}" data-k="${k}" data-v="${v}"></rect>
           `);
         });
         svg.insertAdjacentHTML('beforeend', `
-          <text x="${cx}" y="${y0 + h + 22}" text-anchor="middle" fill="#0c1a24" font-size="12" font-family="Outfit,sans-serif" font-weight="600">${yearLabel(d)}</text>
+          <text x="${cx}" y="${y0 + h + 22}" text-anchor="middle" fill="#0c1a24" font-size="10" font-weight="600">${String(r.year).slice(2)}</text>
         `);
       });
       svg.querySelectorAll('rect.sbar').forEach((el) => {
         el.addEventListener('mousemove', (ev) => {
-          const d = YEARS[+el.dataset.i];
-          const v = d[el.dataset.key] || 0;
-          const share = d.issues ? (100 * v / d.issues) : 0;
-          showTip(`<b>${d.year}${d.partial ? ' YTD' : ''} · ${el.dataset.label}</b><br>$${fmt(v)}T · 占新发 ${share.toFixed(0)}%<br>总新发 $${fmt(d.issues)}T`, ev);
+          showTip(`<b>${el.dataset.y} · ${el.dataset.k}</b><br>$${fmt(Number(el.dataset.v), 1)}B`, ev);
         });
         el.addEventListener('mouseleave', hideTip);
       });
     }
 
-    function drawNet() {
-      const svg = document.getElementById('netChart');
-      svg.innerHTML = '';
-      const vals = YEARS.map((d) => d.net);
-      const max = Math.ceil(Math.max(...vals, 1));
-      const min = Math.min(0, Math.floor(Math.min(...vals)));
-      const range = max - min || 1;
-      const x0 = 48, y0 = 24, w = 920, h = 200;
-      const n = YEARS.length;
-      const step = w / Math.max(n - 1, 1);
-      function yOf(v) { return y0 + h - ((v - min) / range) * h; }
-      const zy = yOf(0);
-      svg.insertAdjacentHTML('beforeend', `
-        <line x1="${x0}" y1="${zy}" x2="${x0 + w}" y2="${zy}" stroke="rgba(12,26,36,0.25)" stroke-dasharray="4 4" />
-        <text x="${x0 - 8}" y="${zy + 4}" text-anchor="end" fill="#3a4f5c" font-size="11" font-family="Outfit,sans-serif">0</text>
-        <text x="${x0 - 8}" y="${y0 + 4}" text-anchor="end" fill="#3a4f5c" font-size="11" font-family="Outfit,sans-serif">${max}</text>
-        <text x="${x0 - 8}" y="${y0 + h + 4}" text-anchor="end" fill="#3a4f5c" font-size="11" font-family="Outfit,sans-serif">${min}</text>
-      `);
-      const pts = YEARS.map((d, i) => [x0 + step * i, yOf(d.net)]);
-      const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ');
-      const area = `${line} L ${pts[pts.length - 1][0]} ${zy} L ${pts[0][0]} ${zy} Z`;
-      svg.insertAdjacentHTML('beforeend', `
-        <path d="${area}" fill="rgba(42,111,151,0.12)"></path>
-        <path d="${line}" fill="none" stroke="#2a6f97" stroke-width="2.5"></path>
-      `);
-      YEARS.forEach((d, i) => {
-        const [x, y] = pts[i];
-        svg.insertAdjacentHTML('beforeend', `
-          <circle class="ndot" data-i="${i}" cx="${x}" cy="${y}" r="5" fill="#2a6f97"></circle>
-          <text x="${x}" y="${y0 + h + 28}" text-anchor="middle" fill="#0c1a24" font-size="12" font-family="Outfit,sans-serif" font-weight="600">${yearLabel(d)}</text>
-          <text x="${x}" y="${y - 12}" text-anchor="middle" fill="#2a6f97" font-size="11" font-family="Outfit,sans-serif" font-weight="600">$${fmt(d.net)}</text>
-        `);
-      });
-      svg.querySelectorAll('circle.ndot').forEach((el) => {
-        el.addEventListener('mousemove', (ev) => {
-          const d = YEARS[+el.dataset.i];
-          showTip(`<b>${d.year}${d.partial ? ' YTD' : ''} 净融资</b><br>$${fmt(d.net)}T<br>新发 $${fmt(d.issues)}T − 到期 $${fmt(d.redemptions)}T`, ev);
-        });
-        el.addEventListener('mouseleave', hideTip);
-      });
+    function renderGauges(latest) {
+      if (!latest) {
+        document.getElementById('gauges').innerHTML = '';
+        return;
+      }
+      const items = [
+        { key: 'debtGdp', lab: '债务 / GDP', val: latest.debtGdpPct, unit: '%', hint: `公众持有 ≈ $${fmt(latest.debtPublicTn, 1)}T` },
+        { key: 'interestReceipts', lab: '利息 / 财政收入', val: latest.interestReceiptsPct, unit: '%', hint: `年利息 ≈ $${fmt(latest.interestTn, 2)}T` },
+        { key: 'billsShare', lab: 'Bills 占存量', val: latest.billsSharePct, unit: '%', hint: `短债存量 ≈ $${fmt(latest.billsTn, 1)}T` },
+        { key: 'netGdp', lab: '净融资 / GDP', val: latest.netGdpPct, unit: '%', hint: `净融资 ≈ $${fmt(latest.netTn, 2)}T` },
+      ];
+      document.getElementById('gauge-sub').textContent =
+        `${latest.year}${latest.partial ? ' YTD' : ''} · 对照 CBO / 二战峰值 / Maastricht`;
+      document.getElementById('gauges').innerHTML = items.map((it) => {
+        const lv = (latest.levels && latest.levels[it.key]) || 'unknown';
+        const reading = latest.readings && latest.readings[it.key];
+        const vs = reading?.nearestAnchor
+          ? `距「${reading.nearestAnchor.label}」${reading.vsNearest >= 0 ? '+' : ''}${fmt(reading.vsNearest, 1)}pct`
+          : '';
+        return `
+          <div class="gauge ${lv}">
+            <div class="lab">${it.lab}</div>
+            <div class="val">${fmt(it.val, 1)}${it.unit}</div>
+            <div class="hint">${it.hint}${vs ? ' · ' + vs : ''}</div>
+            <span class="badge ${lv}">${reading?.bandLabel || levelLabel(lv)}</span>
+          </div>
+        `;
+      }).join('');
     }
 
-    function renderKpis() {
-      const full = [...YEARS].reverse().find((d) => !d.partial) || YEARS[YEARS.length - 1];
-      const peak = YEARS.reduce((a, b) => (b.issues > a.issues ? b : a));
-      document.getElementById('kpis').innerHTML = `
-        <div class="kpi"><div class="lab">${full.year} 新发</div><div class="val issue">$${fmt(full.issues)}T</div><div class="hint">毛发行面值</div></div>
-        <div class="kpi"><div class="lab">${full.year} 到期</div><div class="val redeem">$${fmt(full.redemptions)}T</div><div class="hint">毛兑付面值</div></div>
-        <div class="kpi"><div class="lab">${full.year} 净融资</div><div class="val net">$${fmt(full.net)}T</div><div class="hint">新发 − 到期</div></div>
-        <div class="kpi"><div class="lab">峰值年</div><div class="val">$${fmt(peak.issues)}T</div><div class="hint">${peak.year}${peak.partial ? ' YTD' : ''} 毛发行最高</div></div>
-      `;
+    function renderGuides(data) {
+      const latest = data.stress?.latest;
+      const bench = data.stress?.benchmarks || data.benchmarks;
+      const box = document.getElementById('guides');
+      if (!bench?.metrics || !latest) {
+        box.innerHTML = '';
+        return;
+      }
+      document.getElementById('guide-disclaimer').textContent = bench.disclaimer;
+      document.getElementById('guide-note').textContent =
+        '来源锚点：CBO Budget / Long-Term Outlook、OMB 历史债务表、Maastricht 经验标准。灯色是相对定位，不是穆迪/标普评级。';
+
+      box.innerHTML = Object.values(bench.metrics).map((metric) => {
+        const key = metric.id;
+        const val = latest[VALUE_KEYS[key]];
+        const reading = latest.readings?.[key];
+        const lv = latest.levels?.[key] || reading?.level || 'unknown';
+        const bands = (metric.bands || []).map((b) => {
+          const range = b.max == null ? '以上' : `< ${b.max}${metric.unit}`;
+          return `<span class="band-pill"><strong class="lvl-${b.level}">${b.label}</strong> ${range}</span>`;
+        }).join('');
+        return `
+          <article class="guide-card">
+            <h3>${metric.label}</h3>
+            <p class="meaning">${metric.meaning}</p>
+            <div class="now lvl-${lv}">现在 ${fmt(val, 1)}${metric.unit}
+              <span class="badge ${lv}">${reading?.bandLabel || levelLabel(lv)}</span>
+            </div>
+            <p class="read">${reading?.read || ''}</p>
+            ${rulerHtml(metric, val)}
+            <div class="band-row">${bands}</div>
+          </article>
+        `;
+      }).join('');
     }
 
-    function renderTable() {
-      document.getElementById('table').innerHTML = `
+    function renderStressCharts(series) {
+      lineChart('chartDebtGdp', series.map((r) => ({ label: r.year, v: r.debtGdpPct })), { color: '#c45c26', unit: '%' });
+      lineChart('chartIntRcpt', series.map((r) => ({ label: r.year, v: r.interestReceiptsPct })), { color: '#b5811a', unit: '%' });
+      lineChart('chartBills', series.map((r) => ({ label: r.year, v: r.billsSharePct })), { color: '#2a6f97', unit: '%' });
+      lineChart('chartNetGdp', series.map((r) => ({ label: r.year, v: r.netGdpPct })), { color: '#0f6e6a', unit: '%' });
+
+      document.getElementById('stressTable').innerHTML = `
         <thead>
           <tr>
-            <th>年份</th>
-            <th>新发</th>
-            <th>到期</th>
-            <th>净融资</th>
-            <th>Bills 新发</th>
-            <th>Notes 新发</th>
-            <th>Bonds 新发</th>
-            <th>Bills 占比</th>
+            <th>年</th><th>债/GDP</th><th>利息/收入</th><th>Bills%</th><th>净融资/GDP</th>
+            <th>债务$T</th><th>利息$T</th><th>净融资$T</th><th>均利率%</th>
           </tr>
         </thead>
         <tbody>
-          ${YEARS.map((d) => `
+          ${series.map((r) => `
             <tr>
-              <td>${d.year}${d.partial ? ' YTD' : ''}</td>
-              <td>${fmt(d.issues)}</td>
-              <td>${fmt(d.redemptions)}</td>
-              <td>${fmt(d.net)}</td>
-              <td>${fmt(d.issues_bills)}</td>
-              <td>${fmt(d.issues_notes)}</td>
-              <td>${fmt(d.issues_bonds)}</td>
-              <td>${((100 * d.issues_bills) / d.issues).toFixed(0)}%</td>
+              <td>${r.year}${r.partial ? ' YTD' : ''}</td>
+              <td class="lvl-${r.levels?.debtGdp || 'unknown'}">${fmt(r.debtGdpPct, 1)}</td>
+              <td class="lvl-${r.levels?.interestReceipts || 'unknown'}">${fmt(r.interestReceiptsPct, 1)}</td>
+              <td class="lvl-${r.levels?.billsShare || 'unknown'}">${fmt(r.billsSharePct, 1)}</td>
+              <td class="lvl-${r.levels?.netGdp || 'unknown'}">${fmt(r.netGdpPct, 1)}</td>
+              <td>${fmt(r.debtPublicTn, 2)}</td>
+              <td>${fmt(r.interestTn, 2)}</td>
+              <td>${fmt(r.netTn, 2)}</td>
+              <td>${fmt(r.avgMarketablePct, 2)}</td>
             </tr>
           `).join('')}
         </tbody>
       `;
     }
 
+    function renderAi(ai) {
+      const capex = ai?.capex?.annual || [];
+      const bonds = ai?.bondIssuanceCurated?.series || [];
+      document.getElementById('ai-sub').textContent = ai?.note || ai?.capex?.note ||
+        '联邦债务没有 AI 分类；以下为科技巨头融资旁证。';
+      document.getElementById('ai-note').textContent =
+        (ai?.capex?.live === false ? 'SEC 实时拉取失败，CapEx 使用本地兜底快照。' : 'CapEx 来自 SEC 公司概念（或兜底快照）。') +
+        ' 债券发行为 CEPR 等公开研究近似，勿与美债毛额直接相加。';
+
+      stackBars(
+        'chartAiCapex',
+        capex.map((r) => ({ year: r.year, total: r.totalBn, ...r.byIssuer })),
+        ['MSFT', 'GOOGL', 'AMZN', 'META', 'ORCL'],
+        ['#0f6e6a', '#2a6f97', '#c45c26', '#c9a227', '#8a7a68'],
+      );
+      // also overlay total as simple bars if stack empty keys
+      if (!capex.length) {
+        lineChart('chartAiCapex', [], {});
+      }
+
+      const bondPts = bonds.map((r) => ({ label: r.year, v: r.bn }));
+      const svg = document.getElementById('chartAiBond');
+      svg.innerHTML = '';
+      if (!bondPts.length) {
+        svg.insertAdjacentHTML('beforeend', `<text x="20" y="40" fill="#3a4f5c" font-size="12">暂无近似序列</text>`);
+        return;
+      }
+      const max = Math.max(...bondPts.map((p) => p.v), 1) * 1.15;
+      const x0 = 42, y0 = 16, w = 440, h = 180;
+      const groupW = w / bondPts.length;
+      const barW = groupW * 0.5;
+      bondPts.forEach((p, i) => {
+        const cx = x0 + groupW * i + groupW / 2;
+        const bh = (p.v / max) * h;
+        svg.insertAdjacentHTML('beforeend', `
+          <rect x="${cx - barW / 2}" y="${y0 + h - bh}" width="${barW}" height="${bh}" fill="#c45c26" opacity="0.88"
+            class="bbar" data-y="${p.label}" data-v="${p.v}"></rect>
+          <text x="${cx}" y="${y0 + h + 22}" text-anchor="middle" fill="#0c1a24" font-size="10" font-weight="600">${String(p.label).slice(2)}</text>
+          <text x="${cx}" y="${y0 + h - bh - 8}" text-anchor="middle" fill="#c45c26" font-size="10" font-weight="600">${p.v}</text>
+        `);
+      });
+      svg.querySelectorAll('rect.bbar').forEach((el) => {
+        el.addEventListener('mousemove', (ev) => {
+          showTip(`<b>${el.dataset.y}</b><br>公募债发行约 $${el.dataset.v}B`, ev);
+        });
+        el.addEventListener('mouseleave', hideTip);
+      });
+    }
+
     function renderAll(data) {
-      YEARS = (data.years || []).slice();
-      const asOf = data.asOf || '';
+      DATA = data;
+      const series = data.stress?.series || [];
+      const latest = data.stress?.latest || series.at(-1);
       document.getElementById('lead').textContent =
-        `可流通国债（Bills / Notes / Bonds）面值口径的年度总发行与总兑付。数据截至 ${asOf || '—'}，写入 ~/.stock-os/macro/treasury-issuance.json。`;
-      const where = (data.storage && data.storage.dir) ? data.storage.dir : '~/.stock-os/macro';
+        `截至 ${data.asOf || '—'}。危机视角看杠杆、付息、短债与净融资；毛发行只作流水对照。AI 融资为公司侧旁证。`;
+      renderGauges(latest);
+      renderGuides(data);
+      renderStressCharts(series);
+      renderAi(data.aiFinance || {});
+      barPair('barChart', data.years || []);
+      const where = data.storage?.dir || '~/.stock-os/macro';
       document.getElementById('footer').textContent =
-        `来源：U.S. Treasury Fiscal Data · Daily Treasury Statement · Public Debt Transactions。数据目录：${where}；asOf=${asOf}` +
-        (data.refreshedAt ? `；刷新于 ${new Date(data.refreshedAt).toLocaleString('zh-CN', { hour12: false })}` : '');
-      renderKpis();
-      drawBars();
-      drawStack();
-      drawNet();
-      renderTable();
+        `数据：Treasury Fiscal Data + World Bank GDP + SEC CapEx。目录：${where}` +
+        (data.refreshedAt ? ` · 刷新 ${new Date(data.refreshedAt).toLocaleString('zh-CN', { hour12: false })}` : '');
     }
 
     async function refresh() {
       refreshBtn.disabled = true;
-      setStatus('正在拉取财政部 DTS 并写入 ~/.stock-os/macro …');
+      setStatus('正在拉取财政部 / GDP / SEC 并写入 ~/.stock-os/macro …');
       try {
         const data = await fetchJson(apiCandidates('refresh'), 'POST');
         renderAll(data);
-        const where = (data.storage && data.storage.dir) ? data.storage.dir : '~/.stock-os/macro';
-        setStatus('已刷新并写入 ' + where + ' · asOf ' + (data.asOf || ''), 'ok');
+        setStatus('已刷新 · asOf ' + (data.asOf || '') + ' · ' + (data.storage?.dir || '~/.stock-os/macro'), 'ok');
       } catch (e) {
         setStatus(String(e.message || e), 'err');
       } finally {
@@ -677,22 +680,19 @@
     }
 
     async function boot() {
-      const embedded = JSON.parse(document.getElementById('payload').textContent);
       try {
         const live = await fetchJson(apiCandidates('payload'), 'GET');
         renderAll(live);
-        setStatus('已加载 ~/.stock-os/macro 中的美债数据；可点右上角手动刷新', 'ok');
+        setStatus('已加载本地美债压力数据；可手动刷新', 'ok');
       } catch (e) {
-        renderAll(embedded);
-        setStatus('尚未找到本地缓存，显示内置快照。请点「手动刷新」写入 ~/.stock-os/macro');
+        setStatus('尚未找到本地缓存。请点「手动刷新」写入 ~/.stock-os/macro', 'err');
       }
     }
 
     document.getElementById('btn-back').addEventListener('click', () => {
-      const href = location.pathname.includes('/stock-os/')
+      location.href = location.pathname.includes('/stock-os/')
         ? '/stock-os/macro/forecast-charts.html'
         : new URL('forecast-charts.html', location.href).href;
-      location.href = href;
     });
     refreshBtn.addEventListener('click', refresh);
     boot();
