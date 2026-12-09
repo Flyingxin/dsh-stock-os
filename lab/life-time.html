@@ -1,0 +1,1899 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>人生时间账本 · 学习 / 工作 / 自己的时间</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <style>
+    :root {
+      --ink: #0c1a24;
+      --ink-soft: #3a4f5c;
+      --line: rgba(12, 26, 36, 0.12);
+      --teal: #0f6e6a;
+      --coral: #c45c26;
+      --sky: #2a6f97;
+      --gold: #b5811a;
+      --own: #0f6e6a;
+      --npc: #c45c26;
+      --sleep: #2a6f97;
+      --study: #8a6d3b;
+      --work: #a8431f;
+      --chore: #6b5b95;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Outfit", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse 90% 60% at 8% -8%, rgba(15, 110, 106, 0.14), transparent 55%),
+        radial-gradient(ellipse 70% 50% at 96% 4%, rgba(196, 92, 38, 0.10), transparent 50%),
+        linear-gradient(165deg, #f7f4ec 0%, #ebe4d6 45%, #e2ddd3 100%);
+      min-height: 100vh;
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 16px 18px 56px; }
+
+    .hero { padding: 10px 0 22px; border-bottom: 1px solid var(--line); margin-bottom: 22px; }
+    .eyebrow {
+      display: inline-block; font-size: 12px; letter-spacing: 0.18em;
+      text-transform: uppercase; color: var(--teal); font-weight: 600; margin-bottom: 10px;
+    }
+    .hero-title {
+      font-family: "DM Serif Display", serif;
+      font-size: clamp(1.85rem, 4.4vw, 2.7rem);
+      font-weight: 400; letter-spacing: -0.02em; line-height: 1.12; max-width: 16ch;
+    }
+    .hero-title em { font-style: italic; color: var(--coral); }
+    .lead { margin-top: 12px; max-width: 46rem; color: var(--ink-soft); font-size: 0.96rem; font-weight: 300; }
+
+    section { margin-bottom: 34px; }
+    h2 {
+      font-family: "DM Serif Display", serif; font-size: 1.35rem;
+      font-weight: 400; margin-bottom: 6px;
+    }
+    .sub { color: var(--ink-soft); font-size: 0.9rem; margin-bottom: 14px; max-width: 46rem; }
+
+    .panel {
+      background: rgba(255,255,255,0.58);
+      border: 1px solid var(--line);
+      padding: 16px;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .field.wide { grid-column: 1 / -1; }
+    .field label {
+      display: block;
+      font-size: 0.68rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .seg {
+      display: flex; flex-wrap: wrap; gap: 4px;
+    }
+    .seg button {
+      font-family: inherit; font-size: 0.78rem; font-weight: 600;
+      padding: 7px 10px; cursor: pointer;
+      border: 1px solid var(--line); background: transparent; color: var(--ink);
+    }
+    .seg button.active {
+      background: var(--ink); color: #f3f0e8; border-color: var(--ink);
+    }
+    .field input[type="number"],
+    .field select {
+      width: 100%;
+      font-family: inherit;
+      font-size: 0.92rem;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.75);
+      color: var(--ink);
+    }
+    .gender-rows {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .gender-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.45);
+      cursor: pointer;
+    }
+    .gender-row.active {
+      border-color: var(--ink);
+      background: rgba(12,26,36,0.05);
+    }
+    .gender-row .pick {
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 6px 10px;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--ink);
+      cursor: pointer;
+      min-width: 3.2rem;
+    }
+    .gender-row.active .pick {
+      background: var(--ink);
+      color: #f3f0e8;
+      border-color: var(--ink);
+    }
+    .gender-row .mini-lab {
+      font-size: 0.72rem;
+      color: var(--ink-soft);
+      font-weight: 600;
+    }
+    .gender-row input[type="number"] {
+      width: 4.6rem;
+      padding: 6px 8px;
+      font-size: 0.86rem;
+    }
+    .gender-row .unit {
+      font-size: 0.72rem;
+      color: var(--ink-soft);
+      margin-right: 4px;
+    }
+    .assumptions {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+    .assumptions .hint {
+      grid-column: 1 / -1;
+      font-size: 0.75rem;
+      color: var(--ink-soft);
+    }
+    .school-panel {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+    .school-panel > summary.head {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; flex-wrap: wrap;
+      list-style: none;
+      cursor: pointer;
+      user-select: none;
+    }
+    .school-panel > summary.head::-webkit-details-marker { display: none; }
+    .school-panel > summary.head::marker { content: ""; }
+    .school-panel .head-left {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .school-panel h3 {
+      font-size: 0.92rem; font-weight: 600;
+    }
+    .school-panel .toggle {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--teal);
+      border: 1px solid var(--line);
+      padding: 3px 8px;
+    }
+    .school-panel .meta {
+      font-size: 0.74rem; color: var(--ink-soft);
+      flex: 1 1 auto;
+      text-align: right;
+    }
+    .school-panel .school-body { margin-top: 10px; }
+    .school-panel:not([open]) .toggle-open { display: none; }
+    .school-panel[open] .toggle-closed { display: none; }
+    .school-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    .school-table th,
+    .school-table td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: middle;
+    }
+    .school-table th {
+      font-size: 0.68rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      font-weight: 600;
+    }
+    .school-table input[type="number"] {
+      width: 4.4rem;
+      padding: 5px 6px;
+      font-size: 0.82rem;
+    }
+    .school-table .muted { color: var(--ink-soft); font-size: 0.72rem; }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi {
+      background: rgba(255,255,255,0.58);
+      border: 1px solid var(--line);
+      border-top: 3px solid var(--line);
+      padding: 14px 14px 12px;
+    }
+    .kpi.own { border-top-color: var(--own); }
+    .kpi.sleep { border-top-color: var(--sleep); }
+    .kpi.npc { border-top-color: var(--npc); }
+    .kpi.chore { border-top-color: var(--chore); }
+    .kpi.study { border-top-color: var(--study); }
+    .kpi.work { border-top-color: var(--work); }
+    .kpi .lab {
+      font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--ink-soft); font-weight: 600; margin-bottom: 6px;
+    }
+    .kpi .val {
+      font-family: "DM Serif Display", serif;
+      font-size: clamp(1.35rem, 3vw, 1.85rem);
+      line-height: 1.05;
+      margin-bottom: 4px;
+    }
+    .kpi .unit { font-size: 0.78rem; color: var(--ink-soft); }
+    .kpi .pct {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .kpi.own .pct { color: var(--own); }
+    .kpi.sleep .pct { color: var(--sleep); }
+    .kpi.npc .pct { color: var(--npc); }
+    .kpi.chore .pct { color: var(--chore); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 12px;
+    }
+    .chart-card {
+      background: rgba(255,255,255,0.58);
+      border: 1px solid var(--line);
+      padding: 14px;
+    }
+    .chart-card h3 {
+      font-size: 0.92rem;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+    .chart-card .csub {
+      font-size: 0.74rem;
+      color: var(--ink-soft);
+      margin-bottom: 10px;
+    }
+    .chart-box { position: relative; height: 280px; }
+    .chart-box.tall { height: 340px; }
+    .chart-box.short { height: 260px; }
+    .chart-box.life { height: 300px; }
+    .chart-card.wide { margin-top: 12px; }
+    .life-legend {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .life-legend .item {
+      border: 1px solid var(--line);
+      padding: 8px 10px;
+      background: rgba(255,255,255,0.4);
+      font-size: 0.8rem;
+    }
+    .life-legend .item .k {
+      display: flex; align-items: center; gap: 6px;
+      font-weight: 600; margin-bottom: 2px;
+    }
+    .life-legend .swatch {
+      width: 10px; height: 10px; flex: 0 0 auto;
+    }
+    .life-legend .v { color: var(--ink-soft); font-size: 0.74rem; }
+
+    .stage-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+    .stage-table th,
+    .stage-table td {
+      text-align: left;
+      padding: 9px 8px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    .stage-table th {
+      font-size: 0.68rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      font-weight: 600;
+    }
+    .stage-table td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .bar-mini {
+      height: 8px;
+      background: rgba(12,26,36,0.08);
+      margin-top: 6px;
+      overflow: hidden;
+    }
+    .bar-mini > span {
+      display: block;
+      height: 100%;
+      background: var(--own);
+    }
+
+    .note {
+      font-size: 0.76rem;
+      color: var(--ink-soft);
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+      margin-top: 8px;
+    }
+    .note code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.72rem;
+      background: rgba(12,26,36,0.05);
+      padding: 1px 5px;
+    }
+
+    .compare-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .tier {
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.45);
+      padding: 10px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .tier.active {
+      border-color: var(--ink);
+      background: rgba(12,26,36,0.04);
+    }
+    .tier .t { font-size: 0.72rem; color: var(--ink-soft); font-weight: 600; }
+    .tier .h {
+      font-family: "DM Serif Display", serif;
+      font-size: 1.2rem;
+      margin: 2px 0 6px;
+    }
+    .tier .own-pct { font-size: 0.8rem; font-weight: 600; color: var(--own); }
+
+    @media (max-width: 900px) {
+      .controls, .assumptions, .kpi-row, .grid-2, .compare-row, .life-legend, .gender-rows {
+        grid-template-columns: 1fr 1fr;
+      }
+      .controls { grid-template-columns: 1fr 1fr; }
+      .field.wide { grid-column: 1 / -1; }
+      .compare-row { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 560px) {
+      .controls, .assumptions, .kpi-row, .grid-2, .compare-row, .life-legend, .gender-rows {
+        grid-template-columns: 1fr;
+      }
+      .chart-box, .chart-box.tall, .chart-box.short, .chart-box.life { height: 240px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="eyebrow">Life Time Ledger · China</div>
+      <h1 class="hero-title">一生里，有多少时间<em>真正属于自己</em></h1>
+      <p class="lead">
+        按中国常见上学节奏、天工作时间×周工作天数、男女退休年龄与平均寿命估算。
+        计算「属于自己的时间」时：统计自开智年龄起（默认 3 岁，0–3 岁未开智不纳入任何计算与统计）；之后每天先扣睡眠，再扣学习或工作时间，再扣该阶段刚需，余下才是属于自己的时间。
+      </p>
+    </header>
+
+    <section>
+      <h2>参数</h2>
+      <p class="sub">改性别、退休年龄、预期寿命或工时档后，下方图表与占比会即时重算。</p>
+      <div class="panel">
+        <div class="controls">
+          <div class="field wide">
+            <label>性别 · 法定退休年龄 · 预期寿命</label>
+            <div class="gender-rows" id="genderRows">
+              <div class="gender-row active" data-gender="male">
+                <button type="button" class="pick" data-gender="male">男性</button>
+                <span class="mini-lab">法定退休</span>
+                <input id="retireMale" type="number" min="50" max="70" step="1" value="63" />
+                <span class="unit">岁</span>
+                <span class="mini-lab">预期寿命</span>
+                <input id="lifespanMale" type="number" min="60" max="100" step="0.01" value="76.4" />
+                <span class="unit">岁</span>
+              </div>
+              <div class="gender-row" data-gender="female">
+                <button type="button" class="pick" data-gender="female">女性</button>
+                <span class="mini-lab">法定退休</span>
+                <input id="retireFemale" type="number" min="45" max="70" step="1" value="58" />
+                <span class="unit">岁</span>
+                <span class="mini-lab">预期寿命</span>
+                <input id="lifespanFemale" type="number" min="60" max="100" step="0.01" value="82.18" />
+                <span class="unit">岁</span>
+              </div>
+            </div>
+            <div style="font-size:0.72rem;color:var(--ink-soft);margin-top:6px">
+              点选性别用于计算；退休与寿命均可自填。默认：男退 63 / 寿 76.4，女退 58 / 寿 82.18（2025 口径参考）。
+            </div>
+          </div>
+          <div class="field">
+            <label>天工作时间</label>
+            <div class="seg" id="dayWorkSeg">
+              <button type="button" data-hours="8">8h</button>
+              <button type="button" data-hours="9">9h</button>
+              <button type="button" data-hours="10" class="active">10h</button>
+              <button type="button" data-hours="11">11h</button>
+              <button type="button" data-hours="12">12h</button>
+            </div>
+            <div style="font-size:0.72rem;color:var(--ink-soft);margin-top:4px" id="weekHoursHint">组合：天 —h × 周 — 天</div>
+          </div>
+          <div class="field">
+            <label>每周工作天数</label>
+            <div class="seg" id="workDaysSeg">
+              <button type="button" data-days="5" class="active">5 天</button>
+              <button type="button" data-days="6">6 天</button>
+            </div>
+            <div style="font-size:0.72rem;color:var(--ink-soft);margin-top:4px">与天工作时间组合</div>
+          </div>
+          <div class="field">
+            <label>睡眠扣除（默认）</label>
+            <input id="sleepHours" type="number" min="5" max="10" step="0.5" value="8" />
+            <div style="font-size:0.72rem;color:var(--ink-soft);margin-top:4px">每天先扣睡眠，再算属于自己</div>
+          </div>
+          <div class="field">
+            <label>每年休假天数</label>
+            <input id="vacationDays" type="number" min="0" max="60" step="1" value="18" />
+            <div style="font-size:0.72rem;color:var(--ink-soft);margin-top:4px">默认 18 = 节假日非周末放假约 13 天 + 年假 5 天</div>
+          </div>
+        </div>
+        <div class="assumptions">
+          <div class="field">
+            <label>入学年龄</label>
+            <input id="schoolStartAge" type="number" min="4" max="10" step="1" value="6" />
+          </div>
+          <div class="field">
+            <label>学年周数</label>
+            <input id="schoolWeeks" type="number" min="30" max="52" step="1" value="40" />
+          </div>
+          <div class="field">
+            <label>开智年龄</label>
+            <input id="awarenessAge" type="number" min="0" max="6" step="1" value="3" />
+            <div style="font-size:0.72rem;color:var(--ink-soft);margin-top:4px">此前整段不纳入任何统计</div>
+          </div>
+          <p class="hint">
+            统计窗口：开智年龄 → 寿命。开智前不进入图表与占比。开智后：每天先扣睡眠 → 再扣学习或工作时间 → 再扣该阶段刚需 → 剩余为属于自己。
+            刚需按阶段分别填写。周工作 = 天工作 × 每周工作天数；年休假默认 18 = 13 + 5。上学默认到本科，硕博默认 0。
+          </p>
+        </div>
+        <details class="school-panel">
+          <summary class="head">
+            <div class="head-left">
+              <h3>上学 / 各阶段刚需</h3>
+              <span class="toggle toggle-closed">展开</span>
+              <span class="toggle toggle-open">收起</span>
+            </div>
+            <div class="meta" id="schoolPathMeta">默认：小学→中学→高中→大学</div>
+          </summary>
+          <div class="school-body">
+            <div style="overflow-x:auto">
+              <table class="school-table">
+                <thead>
+                  <tr>
+                    <th>阶段</th>
+                    <th>学制（年）</th>
+                    <th>每周天数</th>
+                    <th>每天小时 / 每周学时</th>
+                    <th>刚需 h/天</th>
+                    <th>说明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>学前</td>
+                    <td class="muted" colspan="3">开智年龄 → 入学年龄（开智前不统计）</td>
+                    <td><input data-chore="preschool" type="number" min="0" max="12" step="0.5" value="2" /><span class="muted"> h</span></td>
+                    <td class="muted">无上学/上班</td>
+                  </tr>
+                  <tr>
+                    <td>小学</td>
+                    <td><input data-edu="primary" data-field="years" type="number" min="0" max="12" step="1" value="6" /></td>
+                    <td><input data-edu="primary" data-field="days" type="number" min="0" max="7" step="1" value="5" /></td>
+                    <td><input data-edu="primary" data-field="hours" type="number" min="0" max="16" step="0.5" value="9" /><span class="muted"> h/天</span></td>
+                    <td><input data-chore="primary" type="number" min="0" max="12" step="0.5" value="2.5" /><span class="muted"> h</span></td>
+                    <td class="muted">默认 7:00–16:00</td>
+                  </tr>
+                  <tr>
+                    <td>中学</td>
+                    <td><input data-edu="middle" data-field="years" type="number" min="0" max="6" step="1" value="3" /></td>
+                    <td><input data-edu="middle" data-field="days" type="number" min="0" max="7" step="1" value="6" /></td>
+                    <td><input data-edu="middle" data-field="hours" type="number" min="0" max="16" step="0.5" value="14" /><span class="muted"> h/天</span></td>
+                    <td><input data-chore="middle" type="number" min="0" max="12" step="0.5" value="3" /><span class="muted"> h</span></td>
+                    <td class="muted">默认一周六天 7:00–21:00</td>
+                  </tr>
+                  <tr>
+                    <td>高中</td>
+                    <td><input data-edu="high" data-field="years" type="number" min="0" max="6" step="1" value="3" /></td>
+                    <td><input data-edu="high" data-field="days" type="number" min="0" max="7" step="1" value="6" /></td>
+                    <td><input data-edu="high" data-field="hours" type="number" min="0" max="16" step="0.5" value="14" /><span class="muted"> h/天</span></td>
+                    <td><input data-chore="high" type="number" min="0" max="12" step="0.5" value="3" /><span class="muted"> h</span></td>
+                    <td class="muted">默认一周六天 7:00–21:00</td>
+                  </tr>
+                  <tr>
+                    <td>大学</td>
+                    <td><input data-edu="undergrad" data-field="years" type="number" min="0" max="8" step="1" value="4" /></td>
+                    <td class="muted">—</td>
+                    <td><input data-edu="undergrad" data-field="hoursPerWeek" type="number" min="0" max="80" step="1" value="25" /><span class="muted"> h/周</span></td>
+                    <td><input data-chore="undergrad" type="number" min="0" max="12" step="0.5" value="2.5" /><span class="muted"> h</span></td>
+                    <td class="muted">默认读到大学</td>
+                  </tr>
+                  <tr>
+                    <td>硕士</td>
+                    <td><input data-edu="master" data-field="years" type="number" min="0" max="6" step="1" value="0" /></td>
+                    <td class="muted">—</td>
+                    <td><input data-edu="master" data-field="hoursPerWeek" type="number" min="0" max="80" step="1" value="30" /><span class="muted"> h/周</span></td>
+                    <td><input data-chore="master" type="number" min="0" max="12" step="0.5" value="2.5" /><span class="muted"> h</span></td>
+                    <td class="muted">默认 0 年（不计入）</td>
+                  </tr>
+                  <tr>
+                    <td>博士</td>
+                    <td><input data-edu="phd" data-field="years" type="number" min="0" max="8" step="1" value="0" /></td>
+                    <td class="muted">—</td>
+                    <td><input data-edu="phd" data-field="hoursPerWeek" type="number" min="0" max="80" step="1" value="35" /><span class="muted"> h/周</span></td>
+                    <td><input data-chore="phd" type="number" min="0" max="12" step="0.5" value="2.5" /><span class="muted"> h</span></td>
+                    <td class="muted">默认 0 年（不计入）</td>
+                  </tr>
+                  <tr>
+                    <td>工作</td>
+                    <td class="muted" colspan="3">由退休年龄与学业结束年龄推算</td>
+                    <td><input data-chore="work" type="number" min="0" max="12" step="0.5" value="3.5" /><span class="muted"> h</span></td>
+                    <td class="muted">含上下班通勤等</td>
+                  </tr>
+                  <tr>
+                    <td>退休</td>
+                    <td class="muted" colspan="3">由寿命与退休年龄推算</td>
+                    <td><input data-chore="retire" type="number" min="0" max="12" step="0.5" value="2" /><span class="muted"> h</span></td>
+                    <td class="muted">通常无通勤</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section>
+      <h2>一生总账</h2>
+      <p class="sub" id="summaryLead">加载中…</p>
+      <div class="kpi-row">
+        <div class="kpi own">
+          <div class="lab">属于自己</div>
+          <div class="val" id="kpiOwnYears">—</div>
+          <div class="unit" id="kpiOwnHours">— 小时</div>
+          <div class="pct" id="kpiOwnPct">占 —%</div>
+        </div>
+        <div class="kpi sleep">
+          <div class="lab">睡觉时间</div>
+          <div class="val" id="kpiSleepYears">—</div>
+          <div class="unit" id="kpiSleepHours">— 小时</div>
+          <div class="pct" id="kpiSleepPct">占 —%</div>
+        </div>
+        <div class="kpi chore">
+          <div class="lab">刚需杂务</div>
+          <div class="val" id="kpiChoreYears">—</div>
+          <div class="unit" id="kpiChoreHours">— 小时</div>
+          <div class="pct" id="kpiChorePct">通勤吃饭卫生等 · 占 —%</div>
+        </div>
+        <div class="kpi study">
+          <div class="lab">学习时间</div>
+          <div class="val" id="kpiStudyYears">—</div>
+          <div class="unit" id="kpiStudyHours">— 小时</div>
+          <div class="pct" id="kpiStudyPct">占 —%</div>
+        </div>
+        <div class="kpi work">
+          <div class="lab">工作时间</div>
+          <div class="val" id="kpiWorkYears">—</div>
+          <div class="unit" id="kpiWorkHours">— 小时</div>
+          <div class="pct" id="kpiWorkPct">占 —%</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="chart-card">
+          <h3>一生时间结构</h3>
+          <p class="csub">仅统计开智后：睡眠 / 学习 / 工作 / 刚需 / 属于自己</p>
+          <div class="chart-box"><canvas id="pieLife"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3>清醒时间怎么分</h3>
+          <p class="csub">开智后清醒时间：属于自己 / 学习或工作 / 刚需</p>
+          <div class="chart-box"><canvas id="pieNpc"></canvas></div>
+        </div>
+      </div>
+
+      <div class="chart-card wide">
+        <h3>人生占比</h3>
+        <p class="csub">仅开智后年限：学前 / 学习（求学合并）/ 工作 / 退休</p>
+        <div class="grid-2">
+          <div class="chart-box life"><canvas id="pieLifeShare"></canvas></div>
+          <div>
+            <div class="chart-box short"><canvas id="barLifeShare"></canvas></div>
+            <div class="life-legend" id="lifeLegend"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>工作期：每天 / 每年属于自己的时间</h2>
+      <p class="sub">仅看就业阶段：先扣睡眠与刚需，再扣工作，余下才是属于自己的时间。</p>
+      <div class="kpi-row" style="grid-template-columns: repeat(3, 1fr);">
+        <div class="kpi own">
+          <div class="lab">日均属于自己（周均摊）</div>
+          <div class="val" id="kpiDailyOwn">—</div>
+          <div class="unit">小时 / 天（周工作小时÷7）</div>
+          <div class="pct" id="kpiDailyOwnPct">占全天 —</div>
+        </div>
+        <div class="kpi own">
+          <div class="lab">工作年 · 每年属于自己</div>
+          <div class="val" id="kpiYearOwn">—</div>
+          <div class="unit" id="kpiYearOwnUnit">小时 / 年</div>
+          <div class="pct" id="kpiYearOwnPct">占全年小时 —</div>
+        </div>
+        <div class="kpi npc">
+          <div class="lab">工作年 · 工作占比</div>
+          <div class="val" id="kpiYearNpcPct">—</div>
+          <div class="unit">工作小时 / 全年小时</div>
+          <div class="pct" id="kpiYearWorkHours">天工时 — · 年工作日 —</div>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h3>五档天工时对比 · 一生「属于自己」的年数</h3>
+        <p class="csub">按「天工作时数 × 周工作天数」组合对比；性别、寿命与周工作天数相同，只变天工作时数。点击卡片可切换。</p>
+        <div class="compare-row" id="tierCards"></div>
+        <div class="chart-box short" style="margin-top:14px"><canvas id="barTiers"></canvas></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>工作日 vs 非工作日</h2>
+      <p class="sub" id="wdLead">就业阶段拆解：工作日按天工作时间计；非工作日（周末节奏 + 年休假）无上班。</p>
+      <div class="kpi-row" style="grid-template-columns: repeat(4, 1fr);">
+        <div class="kpi npc">
+          <div class="lab">工作日 · 日工时</div>
+          <div class="val" id="kpiWdWork">—</div>
+          <div class="unit" id="kpiWdWorkUnit">—</div>
+          <div class="pct" id="kpiWdWorkPct">占全天 —</div>
+        </div>
+        <div class="kpi own">
+          <div class="lab">工作日 · 属于自己</div>
+          <div class="val" id="kpiWdOwn">—</div>
+          <div class="unit">小时 / 天</div>
+          <div class="pct" id="kpiWdOwnPct">占全天 —</div>
+        </div>
+        <div class="kpi own">
+          <div class="lab">非工作日 · 属于自己</div>
+          <div class="val" id="kpiRestOwn">—</div>
+          <div class="unit">小时 / 天</div>
+          <div class="pct" id="kpiRestOwnPct">占全天 —</div>
+        </div>
+        <div class="kpi study">
+          <div class="lab">一周属于自己</div>
+          <div class="val" id="kpiWeekOwn">—</div>
+          <div class="unit" id="kpiWeekOwnUnit">小时 / 周</div>
+          <div class="pct" id="kpiWeekOwnPct">工作日贡献 —</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="chart-card">
+          <h3>单日时间结构对比</h3>
+          <p class="csub">工作日 vs 非工作日：睡眠 / 工作 / 刚需 / 属于自己</p>
+          <div class="chart-box"><canvas id="barWorkRestDay"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3>一周「属于自己」来源</h3>
+          <p class="csub">工作日累计 vs 非工作日累计</p>
+          <div class="chart-box"><canvas id="pieWeekOwn"></canvas></div>
+        </div>
+      </div>
+
+      <div class="chart-card wide">
+        <h3>工作日 / 休假明细</h3>
+        <p class="csub">年工作日 = 按周节奏折算工作日 − 年休假天数；休假天按非工作日计</p>
+        <div style="overflow-x:auto">
+          <table class="stage-table">
+            <thead>
+              <tr>
+                <th>口径</th>
+                <th>天数</th>
+                <th>工作时间</th>
+                <th>刚需</th>
+                <th>属于自己</th>
+                <th>自己占比</th>
+              </tr>
+            </thead>
+            <tbody id="workRestBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>人生阶段拆解</h2>
+      <p class="sub">各阶段累计时间结构，以及日均可自由支配时间。</p>
+      <div class="grid-2">
+        <div class="chart-card">
+          <h3>阶段日均结构</h3>
+          <p class="csub">仅开智后阶段；每柱为一天 24h 堆叠：睡眠 / 学习或工作 / 刚需 / 属于自己，柱内标小时与占比。</p>
+          <div class="chart-box tall"><canvas id="barStagesDaily"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3>明细表</h3>
+          <p class="csub">日均属于自己：已先扣睡眠与该阶段刚需</p>
+          <div style="overflow-x:auto">
+            <table class="stage-table">
+              <thead>
+                <tr>
+                  <th>阶段</th>
+                  <th>年限</th>
+                  <th>学习/工作小时</th>
+                  <th>刚需 h/天</th>
+                  <th>日均属于自己</th>
+                </tr>
+              </thead>
+              <tbody id="stageBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <p class="note">
+        口径说明：未开智期（默认 0–3 岁）不纳入任何计算与统计。
+        开智后：属于自己 = 清醒 − 学习/工作 − 各阶段刚需。学习/工作即上学或上班占用的时间；刚需（通勤、吃饭、做卫生等）另计。
+        上学参数可自填；K12 按「学制×学年周数×每周天数×每天小时」，大学/硕博按「学制×学年周数×每周学时」。
+        默认读到大学四年，硕博为 0。法定退休与预期寿命可自填（默认男退 63 / 寿 76.4，女退 58 / 寿 82.18）。
+        年休假默认 18 天：节假日非周末放假约 13 天 + 默认年假 5 天。
+      </p>
+    </section>
+  </div>
+
+  <script>
+    const DAYS = 365.25;
+    const HOURS_DAY = 24;
+
+    const EDU_DEFS = [
+      { key: "primary", label: "小学", kind: "k12" },
+      { key: "middle", label: "中学", kind: "k12" },
+      { key: "high", label: "高中", kind: "k12" },
+      { key: "undergrad", label: "大学", kind: "uni" },
+      { key: "master", label: "硕士", kind: "uni" },
+      { key: "phd", label: "博士", kind: "uni" },
+    ];
+
+    const state = {
+      gender: "male",
+      dayWorkHours: 10,
+      workDaysPerWeek: 5,
+      vacationDays: 18,
+      lifespanMale: 76.4,
+      lifespanFemale: 82.18,
+      sleepHours: 8,
+      awarenessAge: 3,
+      retireMale: 63,
+      retireFemale: 58,
+      schoolStartAge: 6,
+      schoolWeeks: 40,
+      chores: {
+        preschool: 2,
+        primary: 2.5,
+        middle: 3,
+        high: 3,
+        undergrad: 2.5,
+        master: 2.5,
+        phd: 2.5,
+        work: 3.5,
+        retire: 2,
+      },
+      edu: {
+        primary: { years: 6, days: 5, hours: 9 },
+        middle: { years: 3, days: 6, hours: 14 },
+        high: { years: 3, days: 6, hours: 14 },
+        undergrad: { years: 4, hoursPerWeek: 25 },
+        master: { years: 0, hoursPerWeek: 30 },
+        phd: { years: 0, hoursPerWeek: 35 },
+      },
+    };
+
+    const DAY_WORK_TIERS = [8, 9, 10, 11, 12];
+
+    const charts = {};
+    Chart.register(ChartDataLabels);
+
+    const LIFE_BUCKET_COLORS = {
+      preschool: "#6b7c85",
+      study: "#8a6d3b",
+      work: "#a8431f",
+      retire: "#0f6e6a",
+    };
+
+    function fmt(n, d = 1) {
+      return Number(n).toLocaleString("zh-CN", {
+        minimumFractionDigits: d,
+        maximumFractionDigits: d,
+      });
+    }
+
+    function pct(part, whole, d = 1) {
+      if (!whole) return "0";
+      return fmt((part / whole) * 100, d);
+    }
+
+    function hoursToYears(h) {
+      return h / (DAYS * HOURS_DAY);
+    }
+
+    function retireAge() {
+      return state.gender === "male" ? state.retireMale : state.retireFemale;
+    }
+
+    function lifespan() {
+      return state.gender === "male" ? state.lifespanMale : state.lifespanFemale;
+    }
+
+    function eduPath() {
+      const start = Math.max(0, Number(state.schoolStartAge) || 0);
+      const weeks = Math.max(1, Number(state.schoolWeeks) || 40);
+      let age = start;
+      const stages = [];
+      EDU_DEFS.forEach((def) => {
+        const cfg = state.edu[def.key];
+        const years = Math.max(0, Number(cfg.years) || 0);
+        const from = age;
+        const to = age + years;
+        let hours = 0;
+        let dailyNpc = 0;
+        if (years > 0) {
+          if (def.kind === "k12") {
+            const days = Math.max(0, Number(cfg.days) || 0);
+            const h = Math.max(0, Number(cfg.hours) || 0);
+            hours = years * weeks * days * h;
+            dailyNpc = (days * h) / 7;
+          } else {
+            const hpw = Math.max(0, Number(cfg.hoursPerWeek) || 0);
+            hours = years * weeks * hpw;
+            dailyNpc = hpw / 7;
+          }
+          stages.push({
+            key: def.key,
+            label: def.label,
+            kind: def.kind,
+            years,
+            from,
+            to,
+            hours,
+            dailyNpc,
+          });
+        }
+        age = to;
+      });
+      return { start, workStart: age, weeks, stages };
+    }
+
+    function schoolHours() {
+      const path = eduPath();
+      const byKey = {};
+      let total = 0;
+      path.stages.forEach((s) => {
+        byKey[s.key] = s.hours;
+        total += s.hours;
+      });
+      return { ...byKey, total, path };
+    }
+
+    function choreOf(kind) {
+      return Math.max(0, Number(state.chores[kind]) || 0);
+    }
+
+    function yearWorkDaysCount(workDaysPerWeek = state.workDaysPerWeek, vacationDays = state.vacationDays) {
+      const base = (DAYS / 7) * workDaysPerWeek;
+      return Math.max(0, base - Math.max(0, vacationDays));
+    }
+
+    function compute(dayWorkHours = state.dayWorkHours) {
+      const study = schoolHours();
+      const workStart = study.path.workStart;
+      const life = Math.max(lifespan(), workStart + 0.1);
+      const awarenessAge = Math.max(0, Math.min(Number(state.awarenessAge) || 0, life));
+      const awareYears = Math.max(0, life - awarenessAge);
+      const retire = Math.min(Math.max(retireAge(), workStart), life);
+      const sleepPerDay = Math.max(0, state.sleepHours);
+      const workChore = choreOf("work");
+      const wakingPerDay = Math.max(0, HOURS_DAY - sleepPerDay);
+      const workDays = Math.min(7, Math.max(1, state.workDaysPerWeek));
+      const weekWorkHours = dayWorkHours * workDays;
+      const vacationDays = Math.max(0, state.vacationDays);
+      const yearWorkDays = yearWorkDaysCount(workDays, vacationDays);
+
+      // 全部统计只覆盖开智后窗口
+      const totalHours = awareYears * DAYS * HOURS_DAY;
+      const sleepTotal = awareYears * DAYS * sleepPerDay;
+      const wakingTotal = awareYears * DAYS * wakingPerDay;
+
+      const workYears = Math.max(0, retire - workStart);
+      const workTotal = workYears * yearWorkDays * dayWorkHours;
+      const npc = study.total + workTotal;
+
+      const stages = buildStages(life, retire, workStart, dayWorkHours, weekWorkHours, yearWorkDays, study, awarenessAge);
+      const choreTotal = stages.reduce((sum, s) => sum + s.years * DAYS * s.chorePerDay, 0);
+      const own = stages.reduce((sum, s) => sum + s.years * DAYS * s.dailyOwn, 0);
+
+      const dailyWork = weekWorkHours / 7;
+      const dailyOwn = Math.max(0, wakingPerDay - dailyWork - workChore);
+      const yearHours = DAYS * HOURS_DAY;
+      const yearWaking = DAYS * wakingPerDay;
+      const yearWork = yearWorkDays * dayWorkHours;
+      const yearSleep = DAYS * sleepPerDay;
+      const yearChore = DAYS * workChore;
+      const yearOwn = Math.max(0, yearWaking - yearWork - yearChore);
+
+      const workRest = buildWorkRest(dayWorkHours, sleepPerDay, workChore, wakingPerDay, workDays, vacationDays, yearWorkDays);
+
+      return {
+        life, awareYears, retire, workStart, totalHours, sleepTotal, choreTotal, wakingTotal, wakingPerDay,
+        study, workYears, workTotal, npc, own, dailyWork, dailyOwn,
+        yearHours, yearWaking, yearWork, yearSleep, yearChore, yearOwn,
+        stages, dayWorkHours, weekWorkHours, workDays, vacationDays, yearWorkDays,
+        sleepPerDay, chorePerDay: workChore, workChore, workRest,
+        awarenessAge,
+      };
+    }
+
+    function buildWorkRest(dayWorkHours, sleepPerDay, chorePerDay, wakingPerDay, workDays, vacationDays, yearWorkDays) {
+      const restDays = 7 - workDays;
+      const workdayHours = dayWorkHours;
+      const wdOwn = Math.max(0, wakingPerDay - workdayHours - chorePerDay);
+      const restOwn = Math.max(0, wakingPerDay - chorePerDay);
+
+      const weekWork = dayWorkHours * workDays;
+      const weekChore = chorePerDay * 7;
+      const weekSleep = sleepPerDay * 7;
+      const weekOwnFromWd = wdOwn * workDays;
+      const weekOwnFromRest = restOwn * restDays;
+      const weekOwn = weekOwnFromWd + weekOwnFromRest;
+      const weekHours = 7 * HOURS_DAY;
+
+      const yearRestDays = Math.max(0, DAYS - yearWorkDays);
+      const yearOwnFromWd = yearWorkDays * wdOwn;
+      const yearOwnFromRest = yearRestDays * restOwn;
+      const yearOwnSplit = yearOwnFromWd + yearOwnFromRest;
+
+      return {
+        workDays, restDays, workdayHours, wdOwn, restOwn,
+        weekWork, weekChore, weekSleep, weekOwnFromWd, weekOwnFromRest, weekOwn, weekHours,
+        vacationDays, yearWorkDays, yearRestDays, yearOwnFromWd, yearOwnFromRest, yearOwnSplit,
+        sleepPerDay, chorePerDay, dayWorkHours,
+      };
+    }
+
+    function buildStages(life, retire, workStart, dayWorkHours, weekWorkHours, yearWorkDays, study, awarenessAge) {
+      const sleep = Math.max(0, state.sleepHours);
+      const path = study.path;
+      const awareStart = Math.max(0, Math.min(awarenessAge, life));
+      const stages = [];
+
+      function pushStage(kind, choreKey, name, years, npcHours, dailyNpc) {
+        if (years <= 0) return;
+        const chorePerDay = choreOf(choreKey);
+        const dailyOwn = Math.max(0, HOURS_DAY - sleep - chorePerDay - dailyNpc);
+        stages.push({
+          kind,
+          choreKey,
+          name,
+          years,
+          npc: npcHours,
+          dailyNpc,
+          chorePerDay,
+          dailyOwn,
+        });
+      }
+
+      // 仅统计开智后：学前 = 开智 → 入学
+      const preschoolEnd = Math.min(path.start, life);
+      const preschoolYears = Math.max(0, preschoolEnd - awareStart);
+      if (preschoolYears > 0) {
+        pushStage(
+          "preschool",
+          "preschool",
+          `学前 ${fmtAge(awareStart)}–${fmtAge(preschoolEnd)}`,
+          preschoolYears,
+          0,
+          0
+        );
+      }
+
+      path.stages.forEach((s) => {
+        pushStage("study", s.key, `${s.label} ${fmtAge(s.from)}–${fmtAge(s.to)}`, s.years, s.hours, s.dailyNpc);
+      });
+
+      const wYears = Math.max(0, retire - workStart);
+      if (wYears > 0 || retire > workStart) {
+        pushStage("work", "work", `工作 ${fmtAge(workStart)}–${fmtAge(retire)}`, wYears,
+          wYears * yearWorkDays * dayWorkHours, weekWorkHours / 7);
+      }
+
+      const rYears = Math.max(0, life - retire);
+      if (rYears > 0) {
+        pushStage("retire", "retire", `退休 ${fmtAge(retire)}–${fmtAge(life)}`, rYears, 0, 0);
+      }
+
+      return stages;
+    }
+
+    function lifeBuckets(d) {
+      const order = [
+        { kind: "preschool", label: "学前" },
+        { kind: "study", label: "学习" },
+        { kind: "work", label: "工作" },
+        { kind: "retire", label: "退休" },
+      ];
+      return order.map((o) => {
+        const years = d.stages
+          .filter((s) => s.kind === o.kind)
+          .reduce((sum, s) => sum + s.years, 0);
+        return { ...o, years, color: LIFE_BUCKET_COLORS[o.kind] };
+      }).filter((b) => b.years > 0);
+    }
+
+    function fmtAge(n) {
+      return Number.isInteger(n) ? String(n) : fmt(n, 1);
+    }
+
+    function destroyChart(id) {
+      if (charts[id]) {
+        charts[id].destroy();
+        delete charts[id];
+      }
+    }
+
+    function render() {
+      const d = compute();
+      const genderLabel = state.gender === "male" ? "男性" : "女性";
+
+      const eduLabels = d.study.path.stages.map((s) => `${s.label}${s.years}年`).join("→") || "无求学";
+      document.getElementById("summaryLead").textContent =
+        `${genderLabel}、日历寿命 ${d.life} 岁（统计自开智 ${d.awarenessAge} 岁起，共 ${fmt(d.awareYears, 1)} 年）、` +
+        `${d.workStart} 岁结束学业 / ${d.retire} 岁退休；求学 ${eduLabels}；` +
+        `天工作 ${fmt(d.dayWorkHours, 1)}h × ${d.workDays} 天/周，年休假 ${d.vacationDays} 天；` +
+        `开智后约 ${fmt(hoursToYears(d.own), 1)} 年属于自己，` +
+        `${fmt(hoursToYears(d.npc), 1)} 年学习/工作，${fmt(hoursToYears(d.choreTotal), 1)} 年刚需。`;
+      document.getElementById("weekHoursHint").textContent =
+        `组合：天 ${fmt(d.dayWorkHours, 1)}h × 周 ${d.workDays} 天`;
+      document.getElementById("schoolPathMeta").textContent =
+        `统计自开智 ${fmtAge(d.awarenessAge)} 岁：学前→${eduLabels} → ${fmtAge(d.workStart)}岁起工作`;
+
+      setKpi("Own", d.own);
+      setKpi("Sleep", d.sleepTotal);
+      setKpi("Chore", d.choreTotal);
+      setKpi("Study", d.study.total);
+      setKpi("Work", d.workTotal);
+      document.getElementById("kpiOwnPct").textContent =
+        `占 ${pct(d.own, d.totalHours)}% · 占清醒 ${pct(d.own, d.wakingTotal)}%`;
+      document.getElementById("kpiSleepPct").textContent =
+        `占 ${pct(d.sleepTotal, d.totalHours)}% · 每天 ${fmt(d.sleepPerDay, 1)}h`;
+      document.getElementById("kpiChorePct").textContent =
+        `分阶段填写 · 占 ${pct(d.choreTotal, d.totalHours)}% · 工作期 ${fmt(d.workChore, 1)}h/天`;
+      document.getElementById("kpiStudyPct").textContent = `占 ${pct(d.study.total, d.totalHours)}%`;
+      document.getElementById("kpiWorkPct").textContent = `占 ${pct(d.workTotal, d.totalHours)}%`;
+
+      document.getElementById("kpiDailyOwn").textContent = fmt(d.dailyOwn, 1) + "h";
+      document.getElementById("kpiDailyOwnPct").textContent =
+        `睡眠 ${fmt(d.sleepPerDay, 1)}h + 工作期刚需 ${fmt(d.workChore, 1)}h + 日均工作 ${fmt(d.dailyWork, 1)}h · 占全天 ${pct(d.dailyOwn, HOURS_DAY)}%`;
+      document.getElementById("kpiYearOwn").textContent =
+        `${fmt(d.yearOwn, 0)}h · ${fmt(d.yearOwn / HOURS_DAY, 1)} 天`;
+      document.getElementById("kpiYearOwnUnit").textContent = "小时 / 年（按 24h = 1 天换算）";
+      document.getElementById("kpiYearOwnPct").textContent =
+        `工作期年刚需 ${fmt(d.yearChore, 0)}h · 占全年 ${pct(d.yearOwn, d.yearHours)}% · 占清醒 ${pct(d.yearOwn, d.yearWaking)}%`;
+      document.getElementById("kpiYearNpcPct").textContent = pct(d.yearWork, d.yearHours) + "%";
+      document.getElementById("kpiYearWorkHours").textContent =
+        `天工时 ${fmt(d.dayWorkHours, 1)}h · 年工作日 ${fmt(d.yearWorkDays, 1)} · 年工作 ${fmt(d.yearWork, 0)}h`;
+
+      renderWorkRest(d);
+
+      renderPieLife(d);
+      renderPieNpc(d);
+      renderLifeShare(d);
+      renderTierCards();
+      renderBarTiers();
+      renderBarStages(d);
+      renderStageTable(d);
+    }
+
+    function renderWorkRest(d) {
+      const wr = d.workRest;
+      document.getElementById("wdLead").textContent =
+        `就业阶段：天工作 ${fmt(wr.dayWorkHours, 1)}h × 每周 ${wr.workDays} 天 ≈ 周 ${fmt(wr.weekWork, 1)}h；` +
+        `年休假 ${wr.vacationDays} 天后，年工作日约 ${fmt(wr.yearWorkDays, 1)} 天。`;
+
+      document.getElementById("kpiWdWork").textContent = fmt(wr.workdayHours, 1) + "h";
+      document.getElementById("kpiWdWorkUnit").textContent =
+        `天工作时间 · 周合计 ${fmt(wr.weekWork, 1)}h`;
+      document.getElementById("kpiWdWorkPct").textContent =
+        `占全天 ${pct(wr.workdayHours, HOURS_DAY)}% · 占清醒 ${pct(wr.workdayHours, d.wakingPerDay)}%`;
+
+      document.getElementById("kpiWdOwn").textContent = fmt(wr.wdOwn, 1) + "h";
+      document.getElementById("kpiWdOwnPct").textContent =
+        `占全天 ${pct(wr.wdOwn, HOURS_DAY)}% · 占清醒 ${pct(wr.wdOwn, d.wakingPerDay)}%`;
+
+      document.getElementById("kpiRestOwn").textContent = fmt(wr.restOwn, 1) + "h";
+      document.getElementById("kpiRestOwnPct").textContent =
+        `占全天 ${pct(wr.restOwn, HOURS_DAY)}% · 占清醒 ${pct(wr.restOwn, d.wakingPerDay)}%`;
+
+      document.getElementById("kpiWeekOwn").textContent =
+        `${fmt(wr.weekOwn, 1)}h · ${fmt(wr.weekOwn / HOURS_DAY, 1)} 天`;
+      document.getElementById("kpiWeekOwnUnit").textContent = "小时 / 周（按 24h = 1 天）";
+      document.getElementById("kpiWeekOwnPct").textContent =
+        `工作日贡献 ${pct(wr.weekOwnFromWd, wr.weekOwn)}% · 非工作日 ${pct(wr.weekOwnFromRest, wr.weekOwn)}%`;
+
+      renderBarWorkRestDay(wr);
+      renderPieWeekOwn(wr);
+      renderWorkRestTable(wr);
+    }
+
+    function renderBarWorkRestDay(wr) {
+      destroyChart("barWorkRestDay");
+      const wd = [
+        wr.sleepPerDay,
+        wr.workdayHours,
+        wr.chorePerDay,
+        wr.wdOwn,
+      ];
+      const rest = [
+        wr.sleepPerDay,
+        0,
+        wr.chorePerDay,
+        wr.restOwn,
+      ];
+      charts.barWorkRestDay = new Chart(document.getElementById("barWorkRestDay"), {
+        type: "bar",
+        data: {
+          labels: ["工作日", "非工作日"],
+          datasets: [
+            { label: "睡眠", data: [wd[0], rest[0]], backgroundColor: "#2a6f97" },
+            { label: "工作", data: [wd[1], rest[1]], backgroundColor: "#c45c26" },
+            { label: "刚需杂务", data: [wd[2], rest[2]], backgroundColor: "#6b5b95" },
+            { label: "属于自己", data: [wd[3], rest[3]], backgroundColor: "#0f6e6a" },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: {
+              stacked: true,
+              max: 24,
+              title: { display: true, text: "小时 / 天" },
+              grid: { color: "rgba(12,26,36,0.08)" },
+            },
+          },
+          plugins: {
+            legend: { position: "bottom", labels: { boxWidth: 12, font: { family: "Outfit", size: 12 } } },
+            tooltip: {
+              callbacks: {
+                label(ctx) {
+                  return ` ${ctx.dataset.label}: ${fmt(ctx.raw, 1)}h (${pct(ctx.raw, HOURS_DAY)}%)`;
+                },
+              },
+            },
+            datalabels: {
+              color: "#fff",
+              font: { family: "Outfit", weight: "600", size: 10 },
+              formatter(v) {
+                if (v < 1.2) return "";
+                return `${fmt(v, 1)}h\n${pct(v, HOURS_DAY)}%`;
+              },
+              textAlign: "center",
+            },
+          },
+        },
+      });
+    }
+
+    function renderPieWeekOwn(wr) {
+      destroyChart("pieWeekOwn");
+      const values = [wr.weekOwnFromWd, wr.weekOwnFromRest];
+      charts.pieWeekOwn = new Chart(document.getElementById("pieWeekOwn"), {
+        type: "doughnut",
+        data: {
+          labels: [
+            `工作日×${wr.workDays}`,
+            `非工作日×${wr.restDays}`,
+          ],
+          datasets: [{
+            data: values,
+            backgroundColor: ["#a8431f", "#0f6e6a"],
+            borderWidth: 0,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "52%",
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: {
+                boxWidth: 12,
+                font: { family: "Outfit", size: 11 },
+                generateLabels(chart) {
+                  const ds = chart.data.datasets[0];
+                  return chart.data.labels.map((label, i) => {
+                    const v = ds.data[i];
+                    return {
+                      text: `${label}  ${fmt(v, 1)}h ${pct(v, wr.weekOwn)}%`,
+                      fillStyle: ds.backgroundColor[i],
+                      strokeStyle: ds.backgroundColor[i],
+                      hidden: false,
+                      index: i,
+                    };
+                  });
+                },
+              },
+            },
+            tooltip: {
+              callbacks: {
+                label(ctx) {
+                  return ` ${ctx.label}: ${fmt(ctx.raw, 1)}h (${pct(ctx.raw, wr.weekOwn)}%)`;
+                },
+              },
+            },
+            datalabels: {
+              color: "#fff",
+              font: { family: "Outfit", weight: "700", size: 12 },
+              formatter(v) {
+                if (wr.weekOwn <= 0) return "";
+                return `${fmt(v, 1)}h\n${pct(v, wr.weekOwn)}%`;
+              },
+              textAlign: "center",
+            },
+          },
+        },
+      });
+    }
+
+    function renderWorkRestTable(wr) {
+      const rows = [
+        {
+          name: "单个工作日",
+          days: 1,
+          work: wr.workdayHours,
+          chore: wr.chorePerDay,
+          own: wr.wdOwn,
+          base: HOURS_DAY,
+        },
+        {
+          name: "单个非工作日",
+          days: 1,
+          work: 0,
+          chore: wr.chorePerDay,
+          own: wr.restOwn,
+          base: HOURS_DAY,
+        },
+        {
+          name: `工作周合计（${wr.workDays}+${wr.restDays}）`,
+          days: 7,
+          work: wr.weekWork,
+          chore: wr.weekChore,
+          own: wr.weekOwn,
+          base: wr.weekHours,
+        },
+        {
+          name: `年·工作日（已扣休假 ${wr.vacationDays} 天）`,
+          days: wr.yearWorkDays,
+          work: wr.yearWorkDays * wr.workdayHours,
+          chore: wr.yearWorkDays * wr.chorePerDay,
+          own: wr.yearOwnFromWd,
+          base: wr.yearWorkDays * HOURS_DAY,
+        },
+        {
+          name: `年·非工作日（周末节奏 + 休假）`,
+          days: wr.yearRestDays,
+          work: 0,
+          chore: wr.yearRestDays * wr.chorePerDay,
+          own: wr.yearOwnFromRest,
+          base: wr.yearRestDays * HOURS_DAY,
+        },
+        {
+          name: "年合计",
+          days: DAYS,
+          work: wr.yearWorkDays * wr.workdayHours,
+          chore: DAYS * wr.chorePerDay,
+          own: wr.yearOwnSplit,
+          base: DAYS * HOURS_DAY,
+        },
+      ];
+
+      document.getElementById("workRestBody").innerHTML = rows.map((r) => {
+        const ownDays = r.own / HOURS_DAY;
+        return `<tr>
+          <td><strong>${r.name}</strong></td>
+          <td class="num">${fmt(r.days, r.days % 1 === 0 ? 0 : 1)}</td>
+          <td class="num">${fmt(r.work, 1)} h</td>
+          <td class="num">${fmt(r.chore, 1)} h</td>
+          <td class="num">${fmt(r.own, 1)} h · ${fmt(ownDays, 1)} 天</td>
+          <td class="num">${pct(r.own, r.base || 1)}%</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function setKpi(key, hours) {
+      document.getElementById(`kpi${key}Years`).textContent = fmt(hoursToYears(hours), 1) + " 年";
+      document.getElementById(`kpi${key}Hours`).textContent = fmt(hours, 0) + " 小时";
+    }
+
+    function renderPieLife(d) {
+      destroyChart("pieLife");
+      const values = [d.own, d.study.total, d.workTotal, d.choreTotal, d.sleepTotal];
+      charts.pieLife = new Chart(document.getElementById("pieLife"), {
+        type: "doughnut",
+        data: {
+          labels: ["属于自己", "学习", "工作", "刚需杂务", "睡眠"],
+          datasets: [{
+            data: values,
+            backgroundColor: ["#0f6e6a", "#8a6d3b", "#a8431f", "#6b5b95", "#2a6f97"],
+            borderWidth: 0,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "52%",
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: {
+                boxWidth: 12,
+                font: { family: "Outfit", size: 11 },
+                generateLabels(chart) {
+                  const ds = chart.data.datasets[0];
+                  return chart.data.labels.map((label, i) => {
+                    const v = ds.data[i];
+                    return {
+                      text: `${label}  ${fmt(hoursToYears(v), 1)}年 ${pct(v, d.totalHours)}%`,
+                      fillStyle: ds.backgroundColor[i],
+                      strokeStyle: ds.backgroundColor[i],
+                      hidden: false,
+                      index: i,
+                    };
+                  });
+                },
+              },
+            },
+            tooltip: {
+              callbacks: {
+                label(ctx) {
+                  const v = ctx.raw;
+                  return ` ${ctx.label}: ${fmt(hoursToYears(v), 1)} 年 (${pct(v, d.totalHours)}%)`;
+                },
+              },
+            },
+            datalabels: {
+              color: "#fff",
+              font: { family: "Outfit", weight: "600", size: 11 },
+              formatter(v) {
+                const p = (v / d.totalHours) * 100;
+                if (p < 5) return "";
+                return `${fmt(hoursToYears(v), 1)}年\n${fmt(p, 1)}%`;
+              },
+              textAlign: "center",
+            },
+          },
+        },
+      });
+    }
+
+    function renderPieNpc(d) {
+      destroyChart("pieNpc");
+      const waking = d.wakingTotal;
+      charts.pieNpc = new Chart(document.getElementById("pieNpc"), {
+        type: "doughnut",
+        data: {
+          labels: ["属于自己", "学习+工作", "刚需杂务"],
+          datasets: [{
+            data: [d.own, d.npc, d.choreTotal],
+            backgroundColor: ["#0f6e6a", "#c45c26", "#6b5b95"],
+            borderWidth: 0,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "52%",
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: {
+                boxWidth: 12,
+                font: { family: "Outfit", size: 11 },
+                generateLabels(chart) {
+                  const ds = chart.data.datasets[0];
+                  return chart.data.labels.map((label, i) => {
+                    const v = ds.data[i];
+                    return {
+                      text: `${label}  ${fmt(hoursToYears(v), 1)}年 ${pct(v, waking)}%清醒`,
+                      fillStyle: ds.backgroundColor[i],
+                      strokeStyle: ds.backgroundColor[i],
+                      hidden: false,
+                      index: i,
+                    };
+                  });
+                },
+              },
+            },
+            tooltip: {
+              callbacks: {
+                label(ctx) {
+                  const v = ctx.raw;
+                  return ` ${ctx.label}: ${fmt(hoursToYears(v), 1)} 年 · 寿命 ${pct(v, d.totalHours)}% · 清醒 ${pct(v, waking)}%`;
+                },
+              },
+            },
+            datalabels: {
+              color: "#fff",
+              font: { family: "Outfit", weight: "700", size: 12 },
+              formatter(v) {
+                const p = (v / waking) * 100;
+                if (p < 6) return "";
+                return `${fmt(hoursToYears(v), 1)}年\n${fmt(p, 1)}%`;
+              },
+              textAlign: "center",
+            },
+          },
+        },
+      });
+    }
+
+    function renderLifeShare(d) {
+      destroyChart("pieLifeShare");
+      destroyChart("barLifeShare");
+      const buckets = lifeBuckets(d);
+      const years = buckets.map((b) => b.years);
+      const labels = buckets.map((b) => b.label);
+      const colors = buckets.map((b) => b.color);
+      const totalLife = d.awareYears || years.reduce((a, b) => a + b, 0);
+      const studyDetail = (d.study.path.stages || [])
+        .map((s) => `${s.label}${fmt(s.years, 0)}年`)
+        .join(" · ");
+
+      document.getElementById("lifeLegend").innerHTML = buckets.map((b) => `
+        <div class="item">
+          <div class="k"><span class="swatch" style="background:${b.color}"></span>${b.label}</div>
+          <div class="v">${fmt(b.years, 1)} 年 · 占 ${pct(b.years, totalLife)}%${
+            b.kind === "study" && studyDetail ? `<br>${studyDetail}` : ""
+          }</div>
+        </div>
+      `).join("");
+
+      charts.pieLifeShare = new Chart(document.getElementById("pieLifeShare"), {
+        type: "doughnut",
+        data: {
+          labels,
+          datasets: [{
+            data: years,
+            backgroundColor: colors,
+            borderWidth: 0,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "48%",
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label(ctx) {
+                  const extra = buckets[ctx.dataIndex].kind === "study" && studyDetail
+                    ? `（${studyDetail}）`
+                    : "";
+                  return ` ${ctx.label}: ${fmt(ctx.raw, 1)} 年 (${pct(ctx.raw, totalLife)}%)${extra}`;
+                },
+              },
+            },
+            datalabels: {
+              color: "#fff",
+              font: { family: "Outfit", weight: "600", size: 11 },
+              formatter(v) {
+                const p = (v / totalLife) * 100;
+                if (p < 4) return "";
+                return `${fmt(v, 1)}年\n${fmt(p, 1)}%`;
+              },
+              textAlign: "center",
+            },
+          },
+        },
+      });
+
+      charts.barLifeShare = new Chart(document.getElementById("barLifeShare"), {
+        type: "bar",
+        data: {
+          labels: ["人生年限占比"],
+          datasets: buckets.map((b) => ({
+            label: b.label,
+            data: [(b.years / totalLife) * 100],
+            backgroundColor: b.color,
+            borderWidth: 0,
+          })),
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              stacked: true,
+              max: 100,
+              ticks: {
+                callback(v) { return v + "%"; },
+              },
+              grid: { color: "rgba(12,26,36,0.08)" },
+              title: { display: true, text: "占比 %" },
+            },
+            y: { stacked: true, grid: { display: false } },
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label(ctx) {
+                  const b = buckets[ctx.datasetIndex];
+                  return ` ${b.label}: ${fmt(b.years, 1)} 年 · ${fmt(ctx.raw, 1)}%`;
+                },
+              },
+            },
+            datalabels: {
+              color: "#fff",
+              font: { family: "Outfit", weight: "600", size: 10 },
+              formatter(v, ctx) {
+                if (v < 5) return "";
+                const b = buckets[ctx.datasetIndex];
+                return `${fmt(b.years, 1)}年 ${fmt(v, 1)}%`;
+              },
+            },
+          },
+        },
+      });
+    }
+
+    function renderTierCards() {
+      const el = document.getElementById("tierCards");
+      const days = state.workDaysPerWeek;
+      el.innerHTML = DAY_WORK_TIERS.map((h) => {
+        const d = compute(h);
+        const active = h === state.dayWorkHours ? "active" : "";
+        return `<button type="button" class="tier ${active}" data-hours="${h}">
+          <div class="t">天 ${h}h × 周 ${days} 天</div>
+          <div class="h">${fmt(hoursToYears(d.own), 1)} 年自己</div>
+          <div class="own-pct">自己 ${pct(d.own, d.totalHours)}% · 学习/工作 ${pct(d.npc, d.totalHours)}%</div>
+        </button>`;
+      }).join("");
+      el.querySelectorAll(".tier").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.dayWorkHours = Number(btn.dataset.hours);
+          syncDayWorkSeg();
+          render();
+        });
+      });
+    }
+
+    function renderBarTiers() {
+      destroyChart("barTiers");
+      const days = state.workDaysPerWeek;
+      const computed = DAY_WORK_TIERS.map((h) => compute(h));
+      const owns = computed.map((c) => hoursToYears(c.own));
+      const npcs = computed.map((c) => hoursToYears(c.npc));
+      const totals = computed.map((c) => hoursToYears(c.own + c.npc));
+      charts.barTiers = new Chart(document.getElementById("barTiers"), {
+        type: "bar",
+        data: {
+          labels: DAY_WORK_TIERS.map((h) => `${h}h×${days}天`),
+          datasets: [
+            { label: "属于自己（年）", data: owns, backgroundColor: "#0f6e6a" },
+            { label: "学习/工作（年）", data: npcs, backgroundColor: "#c45c26" },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 18 } },
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: {
+              stacked: true,
+              title: { display: true, text: "年" },
+              grid: { color: "rgba(12,26,36,0.08)" },
+              suggestedMax: Math.max(...totals) * 1.12,
+            },
+          },
+          plugins: {
+            legend: { position: "bottom", labels: { boxWidth: 12, font: { family: "Outfit", size: 12 } } },
+            tooltip: {
+              callbacks: {
+                label(ctx) {
+                  const c = computed[ctx.dataIndex];
+                  const base = ctx.datasetIndex === 0 ? c.own : c.npc;
+                  return ` ${ctx.dataset.label}: ${fmt(ctx.raw, 1)} 年 (${pct(base, c.totalHours)}%)`;
+                },
+              },
+            },
+            datalabels: {
+              color: "#fff",
+              font: { family: "Outfit", weight: "600", size: 10 },
+              formatter(v, ctx) {
+                const c = computed[ctx.dataIndex];
+                const base = ctx.datasetIndex === 0 ? c.own : c.npc;
+                if (v < 1.2) return "";
+                return `${fmt(v, 1)}年\n${pct(base, c.totalHours)}%`;
+              },
+              textAlign: "center",
+            },
+          },
+        },
+      });
+    }
+
+    function renderBarStages(d) {
+      destroyChart("barStagesDaily");
+      destroyChart("lineStages");
+      const labels = d.stages.map((s) => s.name);
+      const sleepH = d.stages.map(() => d.sleepPerDay);
+      const choreH = d.stages.map((s) => s.chorePerDay);
+      const ownH = d.stages.map((s) => s.dailyOwn);
+      const npcH = d.stages.map((s) => s.dailyNpc || 0);
+
+      charts.barStagesDaily = new Chart(document.getElementById("barStagesDaily"), {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "属于自己",
+              data: ownH,
+              backgroundColor: "#0f6e6a",
+              borderWidth: 0,
+            },
+            {
+              label: "学习/工作",
+              data: npcH,
+              backgroundColor: "#c45c26",
+              borderWidth: 0,
+            },
+            {
+              label: "刚需杂务",
+              data: choreH,
+              backgroundColor: "#6b5b95",
+              borderWidth: 0,
+            },
+            {
+              label: "睡眠",
+              data: sleepH,
+              backgroundColor: "#2a6f97",
+              borderWidth: 0,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          layout: { padding: { top: 8 } },
+          scales: {
+            x: {
+              stacked: true,
+              ticks: {
+                maxRotation: 40,
+                minRotation: 0,
+                font: { size: 10 },
+                autoSkip: false,
+                callback(val, i) {
+                  const s = d.stages[i];
+                  if (!s) return this.getLabelForValue(val);
+                  return [String(s.name), `${fmt(s.years, 1)}年`];
+                },
+              },
+              grid: { display: false },
+            },
+            y: {
+              stacked: true,
+              title: { display: true, text: "小时 / 天" },
+              grid: { color: "rgba(12,26,36,0.08)" },
+              beginAtZero: true,
+              max: 24,
+              ticks: { stepSize: 4 },
+            },
+          },
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: { boxWidth: 12, font: { family: "Outfit", size: 12 } },
+            },
+            tooltip: {
+              callbacks: {
+                title(items) {
+                  const i = items[0].dataIndex;
+                  const s = d.stages[i];
+                  return `${s.name} · 共 ${fmt(s.years, 1)} 年`;
+                },
+                label(ctx) {
+                  return ` ${ctx.dataset.label}: ${fmt(ctx.raw, 1)}h · ${pct(ctx.raw, HOURS_DAY)}%`;
+                },
+                afterBody(items) {
+                  const i = items[0].dataIndex;
+                  const s = d.stages[i];
+                  const ownYears = hoursToYears(s.dailyOwn * s.years * DAYS);
+                  return [`该阶段「属于自己」累计约 ${fmt(ownYears, 1)} 年`];
+                },
+              },
+            },
+            datalabels: {
+              clamp: true,
+              clip: true,
+              color: "#fff",
+              font: { family: "Outfit", weight: "600", size: 9 },
+              textAlign: "center",
+              formatter(v) {
+                const p = (v / HOURS_DAY) * 100;
+                // 过窄段不标，避免堆叠柱内重叠
+                if (p < 7 || v < 1) return "";
+                return `${fmt(v, 1)}h\n${fmt(p, 0)}%`;
+              },
+            },
+          },
+        },
+      });
+    }
+
+    function renderStageTable(d) {
+      const maxOwn = Math.max(...d.stages.map((s) => s.dailyOwn), 0.01);
+      document.getElementById("stageBody").innerHTML = d.stages.map((s) => {
+        const width = (s.dailyOwn / maxOwn) * 100;
+        return `<tr>
+          <td><strong>${s.name}</strong></td>
+          <td class="num">${fmt(s.years, 1)} 年 · ${pct(s.years, d.awareYears)}%</td>
+          <td class="num">${fmt(s.npc, 0)} h · ${fmt(hoursToYears(s.npc), 1)} 年</td>
+          <td class="num">${fmt(s.chorePerDay, 1)} h</td>
+          <td class="num">${fmt(s.dailyOwn, 1)} h/天 · ${pct(s.dailyOwn, HOURS_DAY)}%
+            <div class="bar-mini"><span style="width:${width}%"></span></div>
+          </td>
+        </tr>`;
+      }).join("");
+    }
+
+    function syncDayWorkSeg() {
+      document.querySelectorAll("#dayWorkSeg button").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.hours) === state.dayWorkHours);
+      });
+    }
+
+    function syncGenderRows() {
+      document.querySelectorAll("#genderRows .gender-row").forEach((row) => {
+        row.classList.toggle("active", row.dataset.gender === state.gender);
+      });
+    }
+
+    function setGender(gender) {
+      state.gender = gender;
+      syncGenderRows();
+      render();
+    }
+
+    document.querySelectorAll("#genderRows .gender-row").forEach((row) => {
+      row.addEventListener("click", (e) => {
+        if (e.target.tagName === "INPUT") return;
+        setGender(row.dataset.gender);
+      });
+    });
+
+    document.querySelectorAll("#genderRows .pick").forEach((b) => {
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setGender(b.dataset.gender);
+      });
+    });
+
+    document.querySelectorAll("#dayWorkSeg button").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.dayWorkHours = Number(b.dataset.hours);
+        syncDayWorkSeg();
+        render();
+      });
+    });
+
+    function syncWorkDaysSeg() {
+      document.querySelectorAll("#workDaysSeg button").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.days) === state.workDaysPerWeek);
+      });
+    }
+
+    document.querySelectorAll("#workDaysSeg button").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.workDaysPerWeek = Number(b.dataset.days);
+        syncWorkDaysSeg();
+        render();
+      });
+    });
+
+    ["lifespanMale", "lifespanFemale", "sleepHours", "retireMale", "retireFemale", "vacationDays", "schoolStartAge", "schoolWeeks", "awarenessAge"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", (e) => {
+        const map = {
+          lifespanMale: "lifespanMale",
+          lifespanFemale: "lifespanFemale",
+          sleepHours: "sleepHours",
+          retireMale: "retireMale",
+          retireFemale: "retireFemale",
+          vacationDays: "vacationDays",
+          schoolStartAge: "schoolStartAge",
+          schoolWeeks: "schoolWeeks",
+          awarenessAge: "awarenessAge",
+        };
+        state[map[id]] = Number(e.target.value);
+        if (id === "retireMale" || id === "lifespanMale") state.gender = "male";
+        if (id === "retireFemale" || id === "lifespanFemale") state.gender = "female";
+        syncGenderRows();
+        render();
+      });
+    });
+
+    document.querySelectorAll("[data-edu]").forEach((input) => {
+      input.addEventListener("input", () => {
+        const key = input.dataset.edu;
+        const field = input.dataset.field;
+        if (!state.edu[key]) return;
+        state.edu[key][field] = Number(input.value);
+        render();
+      });
+    });
+
+    document.querySelectorAll("[data-chore]").forEach((input) => {
+      input.addEventListener("input", () => {
+        const key = input.dataset.chore;
+        state.chores[key] = Number(input.value);
+        render();
+      });
+    });
+
+    ["retireMale", "lifespanMale"].forEach((id) => {
+      document.getElementById(id).addEventListener("focus", () => setGender("male"));
+    });
+    ["retireFemale", "lifespanFemale"].forEach((id) => {
+      document.getElementById(id).addEventListener("focus", () => setGender("female"));
+    });
+
+    syncGenderRows();
+    syncDayWorkSeg();
+    syncWorkDaysSeg();
+    render();
+  </script>
+</body>
+</html>

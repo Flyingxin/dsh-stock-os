@@ -14,6 +14,7 @@ window.__ModuleLoader__.load({
     const API = '/stock-os'
     const NOTES_URL = '/stock-os/fin-notes.html'
     const MACRO_URL = '/stock-os/macro/forecast-charts.html'
+    const LIFE_TIME_URL = '/stock-os/life-time.html'
     const STAGE_ORDER = ['idea', 'research', 'plan', 'open', 'hold', 'closed']
     const STAGE_LABEL = {
       idea: '立项',
@@ -3689,6 +3690,7 @@ window.__ModuleLoader__.load({
           ['prompts', t('tabPrompts')],
           ['journal', t('tabJournal')],
           ['notes', t('tabNotes')],
+          ['lifetime', t('tabLifetime')],
         ].map(([id, label]) => h('button', {
           key: id,
           type: 'button',
@@ -3697,7 +3699,7 @@ window.__ModuleLoader__.load({
         }, label))),
         h('div', {
           key: 'body',
-          style: (tab === 'notes' || tab === 'macro')
+          style: (tab === 'notes' || tab === 'macro' || tab === 'lifetime')
             ? { ...css.body, padding: '0 0 0', overflow: 'hidden', display: 'flex', flexDirection: 'column' }
             : css.body,
         }, [
@@ -3765,6 +3767,7 @@ window.__ModuleLoader__.load({
             focusSymbol: selected || '',
           }) : null,
           tab === 'notes' ? h(NotesView, { key: 'notes' }) : null,
+          tab === 'lifetime' ? h(LifeTimeView, { key: 'lifetime' }) : null,
         ]),
       ])
     }
@@ -3902,6 +3905,28 @@ window.__ModuleLoader__.load({
       }))
     }
 
+    function LifeTimeView() {
+      return h('div', {
+        style: {
+          flex: 1,
+          minHeight: 0,
+          height: '100%',
+          overflow: 'hidden',
+          background: 'var(--dsw-alias-bg-base)',
+        },
+      }, h('iframe', {
+        title: '可支配时间',
+        src: LIFE_TIME_URL,
+        style: {
+          width: '100%',
+          height: '100%',
+          border: 0,
+          display: 'block',
+          background: 'transparent',
+        },
+      }))
+    }
+
     if (typeof window !== 'undefined' && typeof window.__STOCK_OS_TEST__ === 'function') {
       window.__STOCK_OS_TEST__({ LedgerPage, DetailPanel, DossierList, StartResearch, TtmValuation, PromptsView, PortfolioView })
     }
@@ -3925,6 +3950,7 @@ window.__ModuleLoader__.load({
             tabPrompts: '提示词',
             tabJournal: '流水',
             tabNotes: '财报笔记',
+            tabLifetime: '可支配时间',
             newDossier: '开始调研',
           },
           en: {
@@ -3941,6 +3967,7 @@ window.__ModuleLoader__.load({
             tabPrompts: 'Prompts',
             tabJournal: 'Journal',
             tabNotes: 'Fin. notes',
+            tabLifetime: 'Disposable time',
             newDossier: 'Start research',
           },
         }), 'stock-os: dictionaries')
