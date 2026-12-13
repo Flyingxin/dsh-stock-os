@@ -35,6 +35,13 @@ import {
 import { emit as emitNotes, loadIndex, parts as noteParts, search as searchNotes } from './lib/notes.js'
 import { buildChartsHtml } from './lib/charts.js'
 import { buildReportHtml, computeChecks } from './lib/report.js'
+import {
+  addInsiderEvent,
+  publicSnapshot,
+  readInsiders,
+  refreshInsiders,
+  summarizeInsiders,
+} from './lib/insiders.js'
 import { requireTtmSymbol, normalizeTtmYears, TTM_YEARS, TTM_YEARS_MIN, TTM_YEARS_MAX } from './lib/market.js'
 import { runTtmValuation } from './lib/ttm.js'
 
@@ -786,11 +793,13 @@ async function handleReport(dir, args) {
   const filingsReport = await checkFilings(dir, symbol, { name: dossier.name })
   const hasReview = await hasReviewInJournal(dir, symbol)
   const guidance = buildNext(dossier, datasetReport, { hasReview, filingsReport })
+  const insiderRecord = await readInsiders(dir, symbol)
   const html = buildReportHtml({
     dossier,
     dataset,
     checks,
     nextActions: guidance.nextActions,
+    insiders: insiderRecord,
   })
   if (args.action === 'preview') {
     const failed = checks.filter(c => c.state === 'bad').length
@@ -827,6 +836,75 @@ async function handleReport(dir, args) {
     failed,
     message: `结论报告已生成：${target}（结论 ${dossier.verdict.status}，异常 ${failed} 项）`,
   }
+}
+
+async function noteInsiderChanges(dir, symbol, fresh) {
+  if (!fresh || !fresh.length) return
+  let dossier = null
+  try {
+    dossier = await loadDossier(dir, symbol)
+  } catch {
+    return
+  }
+  if (!dossier || !['open', 'hold', 'plan'].includes(dossier.stage)) return
+  const lines = fresh.slice(0, 6).map(e => `${e.date || ''} ${e.actor} ${e.actionLabel || e.action}${e.shares != null ? ' ' + e.shares + ' 股' : ''}`)
+  await appendJournal(dir, {
+    ts: now(),
+    symbol,
+    action: 'notice',
+    stage: dossier.stage,
+    reason: `内部人行为新增 ${fresh.length} 条：${lines.join('；')}`,
+    data: { count: fresh.length, ids: fresh.slice(0, 12).map(e => e.id) },
+  })
+}
+
+async function handleInsiders(dir, args) {
+  const action = args.action || 'get'
+  const symbol = args.symbol ? normalizeSymbol(args.symbol) : null
+  if (!symbol) throw new Error('缺少 symbol')
+
+  if (action === 'get' || action === 'check') {
+    const record = await readInsiders(dir, symbol)
+    const snapshot = publicSnapshot(record)
+    return jsonSafe({
+      ok: true,
+      ...snapshot,
+      ready: Boolean(record && record.fetchedAt),
+      summary: snapshot.summary || summarizeInsiders(record),
+    })
+  }
+
+  if (action === 'refresh') {
+    const result = await refreshInsiders(dir, symbol, { force: Boolean(args.force) })
+    await appendJournal(dir, {
+      ts: now(),
+      symbol,
+      action: 'insiders',
+      reason: result.snapshot.summary ? result.snapshot.summary.headline : '刷新内部人行为',
+    })
+    await noteInsiderChanges(dir, symbol, result.fresh)
+    const errs = result.snapshot.sourceErrors || []
+    return jsonSafe({
+      ok: true,
+      ...result.snapshot,
+      fresh: result.fresh.length,
+      message: result.snapshot.summary.headline
+        + (errs.length ? `；部分来源未取到：${errs.slice(0, 3).join('；')}` : ''),
+    })
+  }
+
+  if (action === 'add') {
+    const snapshot = await addInsiderEvent(dir, symbol, args.event || args.data || {})
+    await appendJournal(dir, {
+      ts: now(),
+      symbol,
+      action: 'insiders-add',
+      reason: `手工补记内部人行为：${(args.event && args.event.actor) || ''} ${(args.event && args.event.action) || ''}`.trim(),
+    })
+    return jsonSafe({ ok: true, ...snapshot, message: '已补记内部人行为' })
+  }
+
+  throw new Error('stock_insiders 的 action 只能是 refresh / get / check / add')
 }
 
 async function handleFilings(dir, args) {
@@ -1107,6 +1185,55 @@ function registerResearchTools(ctx, dir) {
   })
 
   ctx.tools.register({
+    name: 'stock_insiders',
+    description:
+      '董事会、高管与大股东行为：增减持、回购注销、回购用于股权激励或员工持股。'
+      + ' 按股票写入 insiders/<代码>.json。refresh 拉取公开披露（A 股东财高管/股东/回购，港股披露易公告，美股 SEC Form 4）；'
+      + ' get/check 读摘要；add 手工补一条。调研写结论前应先 refresh，持有期出现新记录会记入流水 notice。'
+      + ' 这是证据，不是买卖信号。',
+    parameters: {
+      action: {
+        type: 'string',
+        required: true,
+        enum: ['refresh', 'get', 'check', 'add'],
+        description: 'refresh=拉取并保存；get/check=读已存摘要与时间线；add=手工补一条',
+      },
+      symbol: { type: 'string', required: true, description: '股票代码，如 600519.SH / 00700.HK / AAPL.US' },
+      force: { type: 'boolean', description: 'refresh：忽略回购方案缓存，重新拉取' },
+      event: {
+        type: 'object',
+        description: 'add：{ date, actor, role, action, shares, amount, price, status, purpose, note }。action 为 buy/sell/buyback_cancel/buyback_incentive/buyback_plan/buyback_other/grant/other',
+      },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: true,
+        required: ['ok'],
+        properties: {
+          ok: { type: 'boolean' },
+          message: { type: 'string' },
+          found: { type: 'boolean' },
+          ready: { type: 'boolean' },
+          summary: { type: 'object', additionalProperties: true },
+          events: { type: 'array', items: { type: 'object', additionalProperties: true } },
+        },
+      },
+      render: (_a, v) => {
+        const lines = [v.message || 'ok']
+        const s = v.summary
+        if (s && s.flags && s.flags.length) for (const f of s.flags) lines.push('  · ' + f)
+        for (const e of (v.events || []).slice(0, 8)) {
+          lines.push(`  ${e.date || '—'} ${e.actor || ''} ${e.actionLabel || e.action}${e.shares != null ? ' ' + e.shares + '股' : ''}${e.price != null ? ' @ ' + e.price : ''}`)
+        }
+        if (v.sourceErrors && v.sourceErrors.length) lines.push('来源提示：' + v.sourceErrors.slice(0, 3).join('；'))
+        return [{ type: 'text', text: lines.join('\n') }]
+      },
+    },
+    execute: args => handleInsiders(dir, args).then(jsonSafe),
+  })
+
+  ctx.tools.register({
     name: 'stock_ttm',
     description:
       '独立 TTM 估值模块（与买前调研流水线无关）：自动从东方财富拉取日频 PE(TTM)，'
@@ -1348,6 +1475,7 @@ export function apply(ctx, config = {}) {
     playbooksDir: path.join(HERE, 'playbooks'),
     labDir: path.join(HERE, 'lab'),
     reportsDir: reportsDir(dir),
+    handleInsiders,
   })
 
   registerOrchestrationTools(ctx, dir)
@@ -1461,8 +1589,8 @@ export function apply(ctx, config = {}) {
       name: 'tool:stock-os',
       order: 900,
       text: '涉及个股买卖、持仓管理、交易记录时：先 stock_status（或已知代码则 stock_next）看阶段与就绪度，'
-        + '再按返回的 playbook / suggestedCalls 执行；写操作仍用 stock_os / stock_filings / stock_data / stock_notes / stock_charts / stock_report。'
-        + ' 买前调研硬顺序：stock_filings prepare（近五年年报 TXT；A/H/美自动下载）→ 从 TXT 填 stock_data 且 check 通过 → stock_notes → stock_charts（可选）→ stock_os verdict（写入后自动生成结论报告 HTML）。'
+        + '再按返回的 playbook / suggestedCalls 执行；写操作仍用 stock_os / stock_filings / stock_data / stock_notes / stock_charts / stock_report / stock_insiders。'
+        + ' 买前调研硬顺序：stock_filings prepare（近五年年报 TXT；A/H/美自动下载）→ 从 TXT 填 stock_data 且 check 通过 → stock_insiders refresh（董事会/高管增减持与回购用途）→ stock_notes → stock_charts（可选）→ stock_os verdict（写入后自动生成结论报告 HTML）。'
         + ' 年报底稿凑不齐则停止分析，告知用户把文字型完整年报放到 filings/<代码>/pdf/ 并命名 YYYY_公司_年报.pdf（或 .html），再 prepare；不得跳过。'
         + ' "无法判断"就写无法判断，不要用行业均值或上年外推。'
         + ` 独立 TTM 估值带用 stock_ttm（A/H/美周频 PE±1σ 及对应股价 HTML；years 默认 ${TTM_YEARS}，范围 ${TTM_YEARS_MIN}–${TTM_YEARS_MAX}），与买前调研流水线无关，不要为此去跑 filings/dataset/verdict。`

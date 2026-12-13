@@ -10,7 +10,7 @@
 ### 从零调研一只票
 
 ```text
-调研 {{symbol}}{{namePart}}。先 stock_filings action=prepare 凑齐近五年年报 TXT（失败则按提示人工投放 PDF 后再 prepare）；再用 stock_filings read 从 TXT 摘科目写入 stock_data，用 check 确认通过；再 stock_notes 检索依据、stock_charts 出图；然后按 stock_playbook stage=research 给结论，用 stock_os verdict 写入（会自动生成结论报告 HTML）。底稿不齐禁止分析。
+调研 {{symbol}}{{namePart}}。先 stock_filings action=prepare 凑齐近五年年报 TXT（失败则按提示人工投放 PDF 后再 prepare）；再用 stock_filings read 从 TXT 摘科目写入 stock_data，用 check 确认通过；再 stock_insiders action=refresh 核对董事会、高管与大股东的增减持，以及回购是注销还是用于激励；然后 stock_notes 检索依据、stock_charts 出图；按 stock_playbook stage=research 给结论，用 stock_os verdict 写入（会自动生成结论报告 HTML）。底稿不齐禁止分析。
 ```
 
 ### 只补数据
@@ -32,7 +32,7 @@
 ### 把结论翻成规则
 
 ```text
-基于 {{symbol}} 的买前结论，跟我一起定策略宪法：仓位上限、分几批、首笔比例、止损、最大回撤、止盈、加仓条件、减仓条件、退出信号、失效条件、复盘周期。不确定的地方先问我，定完用 stock_os action=constitution 写入，再写 plan（回撤预案 + 下次复盘日期）。
+基于 {{symbol}} 的买前结论，跟我一起定策略宪法：仓位上限、分几批、首笔比例、止损、最大回撤、止盈、加仓条件、减仓条件、退出信号、失效条件、复盘周期。退出或失效条件里写上可观察的内部人条款，例如实控人或董事长净减持超过约定比例、承诺的回购注销到期未完成。不确定的地方先问我，定完用 stock_os action=constitution 写入，再写 plan（回撤预案 + 下次复盘日期）。
 ```
 
 ### 检查现有宪法是否自相矛盾
@@ -75,6 +75,12 @@
 
 ```text
 {{symbol}} 今日收盘 {{price}}。跑 stock_os action=guards，对照止损/止盈/失效条件，告诉我今天有没有触发；没触发就只回一句"无动作"。
+```
+
+### 核对内部人行为
+
+```text
+{{symbol}} 先 stock_insiders action=refresh，列出近阶段董事会、高管与大股东的增减持，以及回购进度和用途（注销还是股权激励）。对照宪法里的退出与失效条件，判断是噪音、需要跟踪，还是已经触发条文。值得留下的结论写进 stock_os action=journal（kind=notice）。
 ```
 
 ### 异常事件研判
