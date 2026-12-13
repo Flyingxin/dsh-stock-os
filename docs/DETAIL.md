@@ -13,7 +13,7 @@
 | `stock_filings` | 近五年年报底稿：`check` / `fetch`（A巨潮 / H披露易 / 美SEC）/ `convert` / `prepare` / `read`。分析的第一道硬门槛 |
 | `stock_data` | 近五年财报数据集：`set` / `check` / `get`。`verdict` 的前置门槛，检查项会指到报表具体行 |
 | `stock_notes` | 132 节财报笔记：`search`（节号+原句）/ `toc` / `emit`（带调研水印的单文件 HTML） |
-| `stock_insiders` | 董事会/高管/大股东行为：`refresh` / `get` / `check` / `add`。记录增减持，并区分回购注销与回购用于激励 |
+| `stock_insiders` | 董事会/高管/大股东行为：`refresh` / `get` / `check` / `add`。记录增减持，并区分回购注销与回购用于激励。工作台「内部人行为」默认展示股价对照、相关程度和结论，行为表格默认收起 |
 | `stock_charts` | 数据集 → 图表概览 HTML（ECharts），只画有数据的图，缺字段自动省略 |
 | `stock_report` | 调研结论 → 结论报告 HTML：报告头 / 结论带 / 五维打分 / 12 项排雷检查 / 图表 / 证据链 / 下一步。缺数据的检查项写“无法判断”，不猜 |
 | 侧栏「投资账本」 | **工作台**（档案+下一步英雄区）+ 资料（手册 / 提示词 / 流水 / 财报笔记）。Agent 与面板共用同一套 guidance 路由 |

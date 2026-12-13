@@ -1056,11 +1056,173 @@ function mountLedger({ workbenchFetch, workbenchUrl, showPrompt }) {
       return String(Math.round(v)) + ' 股'
     }
 
+    function insiderMarkColor(kind) {
+      if (kind === 'buy') return 'var(--dsw-alias-state-success-primary)'
+      if (kind === 'sell') return 'var(--dsw-alias-state-error-primary)'
+      if (kind === 'buyback') return 'var(--dsw-alias-brand-primary)'
+      return 'var(--dsw-alias-label-secondary)'
+    }
+
+    function chartFrame(children, label) {
+      return h('svg', {
+        viewBox: '0 0 640 210',
+        width: '100%',
+        role: 'img',
+        'aria-label': label,
+        style: { display: 'block', marginTop: 4 },
+      }, children)
+    }
+
+    function InsiderPriceChart({ study }) {
+      const prices = study.prices || []
+      if (prices.length < 2) return h('div', { style: css.muted }, '日线不足，画不出股价对照。')
+      const left = 42
+      const right = 628
+      const top = 16
+      const bottom = 178
+      const closes = prices.map((p) => p[1])
+      const min = Math.min.apply(null, closes)
+      const max = Math.max.apply(null, closes)
+      const span = max - min || 1
+      const xOf = (i) => left + (i / (prices.length - 1)) * (right - left)
+      const yOf = (v) => bottom - ((v - min) / span) * (bottom - top)
+      const indexByDate = {}
+      prices.forEach((p, i) => { indexByDate[p[0]] = i })
+      const d = prices.map((p, i) => (i ? 'L' : 'M') + xOf(i).toFixed(1) + ' ' + yOf(p[1]).toFixed(1)).join(' ')
+      const marks = (study.markers || []).map((m, i) => {
+        const idx = indexByDate[m.date]
+        if (idx == null) return null
+        return h('circle', {
+          key: i,
+          cx: xOf(idx),
+          cy: yOf(m.close),
+          r: 3.2,
+          fill: insiderMarkColor(m.kind),
+          opacity: 0.9,
+        }, h('title', null, (m.eventDate || m.date) + ' ' + (m.label || '') + ' · ' + (m.actor || '')))
+      })
+      return chartFrame([
+        h('text', { key: 'hi', x: 4, y: 14, fontSize: 10, fill: 'var(--dsw-alias-label-secondary)' }, max.toFixed(1)),
+        h('text', { key: 'lo', x: 4, y: 178, fontSize: 10, fill: 'var(--dsw-alias-label-secondary)' }, min.toFixed(1)),
+        h('path', { key: 'line', d, fill: 'none', stroke: 'var(--dsw-alias-label-primary)', strokeWidth: 1.4 }),
+        ...marks,
+        h('text', { key: 'd0', x: left, y: 200, fontSize: 10, fill: 'var(--dsw-alias-label-secondary)' }, prices[0][0]),
+        h('text', { key: 'd1', x: right, y: 200, fontSize: 10, textAnchor: 'end', fill: 'var(--dsw-alias-label-secondary)' }, prices[prices.length - 1][0]),
+      ], '股价与企业行为')
+    }
+
+    function InsiderScatterChart({ study }) {
+      const points = study.points || []
+      if (!points.length) return h('div', { style: css.muted }, '可用于对照的行为不足，画不出随后收益。')
+      const left = 42
+      const right = 628
+      const top = 16
+      const bottom = 178
+      const xs = points.map((p) => p.score)
+      const ys = points.map((p) => p.fwd20)
+      const minX = Math.min.apply(null, xs.concat([-1]))
+      const maxX = Math.max.apply(null, xs.concat([1]))
+      const minY = Math.min.apply(null, ys.concat([0]))
+      const maxY = Math.max.apply(null, ys.concat([0]))
+      const spanX = maxX - minX || 1
+      const spanY = maxY - minY || 1
+      const xOf = (v) => left + ((v - minX) / spanX) * (right - left)
+      const yOf = (v) => bottom - ((v - minY) / spanY) * (bottom - top)
+      const fit = study.fit
+      return chartFrame([
+        h('line', { key: 'z', x1: left, x2: right, y1: yOf(0), y2: yOf(0), stroke: 'var(--dsw-alias-border-l2)', strokeWidth: 1 }),
+        fit ? h('line', {
+          key: 'fit',
+          x1: xOf(minX),
+          y1: yOf((fit.intercept + fit.slope * minX) * 100),
+          x2: xOf(maxX),
+          y2: yOf((fit.intercept + fit.slope * maxX) * 100),
+          stroke: 'var(--dsw-alias-label-primary)',
+          strokeWidth: 1.2,
+        }) : null,
+        ...points.map((p, i) => h('circle', {
+          key: i,
+          cx: xOf(p.score),
+          cy: yOf(p.fwd20),
+          r: 3.4,
+          fill: insiderMarkColor(p.kind),
+          opacity: 0.88,
+        }, h('title', null, p.date + ' ' + (p.label || '') + ' · ' + (p.actor || '') + ' · 随后 ' + p.fwd20 + '%'))),
+        h('text', { key: 'y', x: 4, y: 14, fontSize: 10, fill: 'var(--dsw-alias-label-secondary)' }, maxY.toFixed(0) + '%'),
+        h('text', { key: 'x0', x: left, y: 200, fontSize: 10, fill: 'var(--dsw-alias-label-secondary)' }, '减持'),
+        h('text', { key: 'x1', x: right, y: 200, fontSize: 10, textAnchor: 'end', fill: 'var(--dsw-alias-label-secondary)' }, '增持 / 回购'),
+      ], '行为方向与随后 20 日超额收益')
+    }
+
+    function InsiderMonthChart({ study }) {
+      const months = study.months || []
+      if (!months.length) return h('div', { style: css.muted }, '还没有可对照的月份。')
+      const left = 42
+      const right = 628
+      const top = 16
+      const bottom = 178
+      const scores = months.map((m) => m.score)
+      const nexts = months.map((m) => m.next).filter((v) => v != null)
+      const maxAbsS = Math.max.apply(null, scores.map((v) => Math.abs(v)).concat([1]))
+      const maxAbsN = Math.max.apply(null, nexts.map((v) => Math.abs(v)).concat([1]))
+      const slot = (right - left) / months.length
+      const mid = (top + bottom) / 2
+      const yScore = (v) => mid - (v / maxAbsS) * ((bottom - top) / 2 - 4)
+      const yNext = (v) => mid - (v / maxAbsN) * ((bottom - top) / 2 - 4)
+      const line = months.map((m, i) => {
+        if (m.next == null) return null
+        return (i && months[i - 1] && months[i - 1].next != null ? 'L' : 'M')
+          + (left + slot * i + slot / 2).toFixed(1) + ' ' + yNext(m.next).toFixed(1)
+      }).filter(Boolean).join(' ')
+      return chartFrame([
+        h('line', { key: 'z', x1: left, x2: right, y1: mid, y2: mid, stroke: 'var(--dsw-alias-border-l2)', strokeWidth: 1 }),
+        ...months.map((m, i) => {
+          const y = yScore(m.score)
+          const hgt = Math.max(1, Math.abs(mid - y))
+          return h('rect', {
+            key: 'b' + i,
+            x: left + slot * i + slot * 0.18,
+            y: Math.min(mid, y),
+            width: Math.max(2, slot * 0.64),
+            height: hgt,
+            fill: 'var(--dsw-alias-brand-primary)',
+            opacity: 0.45,
+          }, h('title', null, m.month + ' 净分数 ' + m.score + (m.next == null ? '' : ' · 次月超额 ' + m.next + '%')))
+        }),
+        line ? h('path', { key: 'n', d: line, fill: 'none', stroke: 'var(--dsw-alias-state-warn-primary)', strokeWidth: 1.5 }) : null,
+        h('text', { key: 'd0', x: left, y: 200, fontSize: 10, fill: 'var(--dsw-alias-label-secondary)' }, months[0].month),
+        h('text', { key: 'd1', x: right, y: 200, fontSize: 10, textAnchor: 'end', fill: 'var(--dsw-alias-label-secondary)' }, months[months.length - 1].month),
+      ], '月度净行为与次月超额收益')
+    }
+
+    function fmtR(v) {
+      return v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toFixed(3)
+    }
+
     function InsiderPanel({ symbol, holding }) {
       const [snap, setSnap] = useState(null)
       const [error, setError] = useState('')
       const [busy, setBusy] = useState(false)
       const [openAll, setOpenAll] = useState(false)
+      const [eventsOpen, setEventsOpen] = useState(false)
+      const [study, setStudy] = useState(null)
+      const [studyError, setStudyError] = useState('')
+      const [studyBusy, setStudyBusy] = useState(false)
+
+      const loadStudy = useCallback(async () => {
+        if (!symbol) return
+        setStudyBusy(true)
+        setStudyError('')
+        try {
+          const data = await api('/api/insiders/study?symbol=' + encodeURIComponent(symbol))
+          setStudy(data)
+        } catch (err) {
+          setStudy(null)
+          setStudyError(err.message || String(err))
+        } finally {
+          setStudyBusy(false)
+        }
+      }, [symbol])
 
       const load = useCallback(async () => {
         if (!symbol) return
@@ -1068,15 +1230,21 @@ function mountLedger({ workbenchFetch, workbenchUrl, showPrompt }) {
         try {
           const data = await api('/api/insiders?symbol=' + encodeURIComponent(symbol))
           setSnap(data)
+          if (data && data.found && (data.events || []).length) loadStudy()
+          else setStudy(null)
         } catch (err) {
           setError(err.message || String(err))
           setSnap(null)
+          setStudy(null)
         }
-      }, [symbol])
+      }, [symbol, loadStudy])
 
       useEffect(() => {
         setSnap(null)
+        setStudy(null)
+        setStudyError('')
         setOpenAll(false)
+        setEventsOpen(false)
         setBusy(false)
         load()
       }, [load])
@@ -1090,6 +1258,9 @@ function mountLedger({ workbenchFetch, workbenchUrl, showPrompt }) {
             body: JSON.stringify({ symbol, force: false }),
           })
           setSnap(fresh)
+          setEventsOpen(false)
+          if (fresh && (fresh.events || []).length) await loadStudy()
+          else setStudy(null)
         } catch (err) {
           setError(err.message || String(err))
         } finally {
@@ -1137,7 +1308,48 @@ function mountLedger({ workbenchFetch, workbenchUrl, showPrompt }) {
               : null,
           ])
           : h('div', { key: 'loading', style: css.muted }, busy ? '正在拉取内部人行为…' : (snap ? '尚未拉取。点右上角刷新后显示记录。' : '正在读取已有记录…')),
-        shown.length
+        studyBusy
+          ? h('div', { key: 'studying', style: { ...css.muted, marginTop: 8 } }, '正在对照股价…')
+          : null,
+        studyError
+          ? h('div', { key: 'study-err', style: { ...css.danger, fontSize: 12, marginTop: 8 } }, '股价对照未完成：' + studyError)
+          : null,
+        study && study.found
+          ? h('div', { key: 'study', style: { marginTop: 10 } }, [
+            h('div', { key: 'conclusion', style: { fontSize: 13, lineHeight: 1.55 } }, study.conclusion || ''),
+            h('div', {
+              key: 'rs',
+              style: { display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+            }, [
+              h('span', { key: 'n', style: css.chip('neutral') }, '对照 ' + (study.n20 || 0) + ' 笔'),
+              h('span', { key: 'r20', style: css.chip('neutral') }, '随后 20 日 r ' + fmtR(study.r20)),
+              h('span', { key: 'r2', style: css.chip('neutral') }, 'R² ' + (study.r2 == null ? '—' : (study.r2 * 100).toFixed(1) + '%')),
+              h('span', { key: 'lv', style: css.chip(study.r20 != null && Math.abs(study.r20) < 0.2 ? 'warn' : 'neutral') }, '相关程度 ' + (study.level || '—')),
+              h('span', { key: 'r60', style: css.chip('neutral') }, '随后 60 日 r ' + fmtR(study.r60)),
+              h('span', { key: 'rm', style: css.chip('neutral') }, '次月 r ' + fmtR(study.rMonthNext)),
+              h('span', { key: 'hit', style: css.chip('neutral') }, '同向 ' + (study.hitRate == null ? '—' : (study.hitRate * 100).toFixed(1) + '%')),
+            ]),
+            h('div', { key: 'c1t', style: { ...css.muted, marginTop: 10 } }, '股价与企业行为。绿点为增持，红点为减持，蓝点为回购，灰点为未计入相关计算的激励或送转。'),
+            h(InsiderPriceChart, { key: 'c1', study }),
+            h('div', { key: 'c2t', style: { ...css.muted, marginTop: 8 } }, (study.benchmark === '个股自身涨跌' ? '行为方向与随后 20 日涨跌。' : '行为方向与随后 20 日超额收益' + (study.benchmark ? '，基准为' + study.benchmark : '') + '。') + '斜线是直线拟合。'),
+            h(InsiderScatterChart, { key: 'c2', study }),
+            h('div', { key: 'c3t', style: { ...css.muted, marginTop: 8 } }, study.benchmark === '个股自身涨跌' ? '柱是当月净行为分数，折线是次月涨跌。' : '柱是当月净行为分数，折线是次月超额收益。'),
+            h(InsiderMonthChart, { key: 'c3', study }),
+          ])
+          : (study && study.message
+            ? h('div', { key: 'study-empty', style: { ...css.muted, marginTop: 8 } }, study.message)
+            : null),
+        events.length
+          ? h('button', {
+            key: 'events-toggle',
+            type: 'button',
+            style: { ...css.btn, marginTop: 10 },
+            onClick: () => setEventsOpen(!eventsOpen),
+          }, eventsOpen ? '收起行为记录' : '展开行为记录（' + events.length + '）')
+          : (snap && snap.found && !busy
+            ? h('div', { key: 'empty', style: { ...css.muted, marginTop: 8 } }, '近五年没有披露的增减持或回购记录。')
+            : null),
+        eventsOpen && shown.length
           ? h('div', { key: 'list', style: { display: 'grid', gap: 6, marginTop: 8 } }, shown.map((e) => h('div', {
             key: e.id,
             style: {
@@ -1158,16 +1370,14 @@ function mountLedger({ workbenchFetch, workbenchUrl, showPrompt }) {
             ]),
             h('span', { key: 't', style: css.chip(insiderTone(e.action)) }, e.actionLabel || e.action),
           ])))
-          : (snap && snap.found && !busy
-            ? h('div', { key: 'empty', style: css.muted }, '近五年没有披露的增减持或回购记录。')
-            : null),
-        events.length > 8
+          : null,
+        eventsOpen && events.length > 8
           ? h('button', {
             key: 'more',
             type: 'button',
             style: { ...css.btnGhost, marginTop: 6, color: 'var(--dsw-alias-brand-primary)' },
             onClick: () => setOpenAll(!openAll),
-          }, openAll ? '收起' : '查看更多（' + events.length + '）')
+          }, openAll ? '收起其余记录' : '查看更多（' + events.length + '）')
           : null,
         snap && snap.fetchedAt
           ? h('div', { key: 'at', style: { ...css.muted, marginTop: 6 } }, '更新于 ' + String(snap.fetchedAt).slice(0, 19).replace('T', ' '))
