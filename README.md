@@ -17,7 +17,7 @@
 | `stock_filings` | 近五年年报底稿：`check` / `fetch`（A巨潮 / H披露易 / 美SEC）/ `convert` / `prepare` / `read`；PDF·HTML→TXT 后才允许分析 |
 | `stock_data` | 近五年财报数据集：`set` 写入、`check` 看还缺什么（会告诉你每个科目去报表哪一行拿）、`get` 取回 |
 | `stock_notes` | 8 章 132 节财报笔记当检索器：`search` 定位到具体节号与原句、`toc` 看目录、`emit` 生成带调研水印的 HTML |
-| `stock_insiders` | 董事会、高管与大股东行为：`refresh` 拉取增减持与回购，`get` 看时间线，`add` 手工补记。区分回购注销与回购用于激励 |
+| `stock_insiders` | 董事会、高管与大股东行为：`refresh` 拉取增减持与回购，`get` 看时间线，`add` 手工补记。区分回购注销与回购用于激励。工作台默认展示股价对照图、相关程度和结论，行为记录点击后展开 |
 | `stock_charts` | 用数据集直接出图表概览 HTML：收入/利润/现金流/应收/存货/杠杆/ROE/PE/PB/股东回报/季度，只画有数据的图 |
 | `stock_report` | 把调研结论做成结论报告 HTML：报告头 / 结论带 / 五维打分 / 12 项排雷检查 / 图表 / 证据链 / 下一步。缺数据的项写"无法判断"，不猜 |
 | 侧栏「投资账本」 | **工作台**（下一步英雄区 + 就绪度）与资料页（手册 / 提示词 / 流水 / 笔记）；与 Agent 共用 guidance |
@@ -172,6 +172,7 @@ lib/guidance.js     Agent 与面板共用的阶段路由（status / next）
 lib/dataset.js      近五年数据集的存储与完整性检查（verdict 的准入门槛）
 lib/notes.js        132 节笔记的解析、检索、带水印导出
 lib/insiders.js     董事会/高管/大股东增减持与回购：拉取、分类、摘要
+lib/insider-study.js 内部人行为与股价对照：三张图、相关系数与结论
 lib/backup.js       本地数据目录的 zip 导出与追加导入
 lib/charts.js       数据集 → 图表概览 HTML（ECharts，缺数据不画）
 lib/report.js       结论报告 HTML：12 项排雷检查、五维打分、证据链
