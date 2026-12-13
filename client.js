@@ -3730,6 +3730,8 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState('')
       const [playbookStage, setPlaybookStage] = useState('conductor')
       const [researchOpen, setResearchOpen] = useState(false)
+      const [backupBusy, setBackupBusy] = useState('')
+      const [backupNote, setBackupNote] = useState('')
       const t = ctx.locale.bind(NS)
       const selectedRow = rows.find((r) => r.symbol === selected) || null
 
@@ -3797,6 +3799,68 @@ window.__ModuleLoader__.load({
         setTab('playbooks')
       }
 
+      async function exportBackup() {
+        setBackupBusy('export')
+        setBackupNote('')
+        setError('')
+        try {
+          const res = await fetch(API + '/api/backup/export', { credentials: 'same-origin' })
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}))
+            throw new Error(data.error || ('HTTP ' + res.status))
+          }
+          const blob = await res.blob()
+          const dispo = res.headers.get('content-disposition') || ''
+          const named = /filename="([^"]+)"/.exec(dispo)
+          const url = URL.createObjectURL(blob)
+          const a = document.createElement('a')
+          a.href = url
+          a.download = named ? named[1] : 'stock-os-backup.zip'
+          document.body.appendChild(a)
+          a.click()
+          a.remove()
+          URL.revokeObjectURL(url)
+          setBackupNote('已导出本地数据压缩包。解压后把里面的文件放进另一台电脑的数据目录，插件就能读取。')
+        } catch (err) {
+          setError(err.message || String(err))
+        } finally {
+          setBackupBusy('')
+        }
+      }
+
+      function pickBackupImport() {
+        const input = document.createElement('input')
+        input.type = 'file'
+        input.accept = '.zip,application/zip'
+        input.onchange = async () => {
+          const file = input.files && input.files[0]
+          if (!file) return
+          const ok = window.confirm('导入会追加本机还没有的数据。已有档案会保留本机内容，流水、内部人记录和投资组合只合并尚未出现的条目。继续导入？')
+          if (!ok) return
+          setBackupBusy('import')
+          setBackupNote('')
+          setError('')
+          try {
+            const buf = await file.arrayBuffer()
+            const res = await fetch(API + '/api/backup/import', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/zip' },
+              body: buf,
+            })
+            const data = await res.json().catch(() => ({}))
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status))
+            setBackupNote(data.message || '导入完成')
+            await refresh()
+          } catch (err) {
+            setError(err.message || String(err))
+          } finally {
+            setBackupBusy('')
+          }
+        }
+        input.click()
+      }
+
       return h('div', { style: css.page }, [
         h('header', { key: 'header', style: css.header }, [
           h('div', { key: 'left' }, [
@@ -3811,6 +3875,22 @@ window.__ModuleLoader__.load({
             h('span', { key: 'stat', style: css.chip('neutral') },
               (rows.length || 0) + ' 档案 · ' + (stats.holding || 0) + ' 持仓'),
             h('button', {
+              key: 'export',
+              type: 'button',
+              style: css.btn,
+              disabled: Boolean(backupBusy),
+              onClick: exportBackup,
+              title: '把本机全部账本数据导出为 zip',
+            }, backupBusy === 'export' ? '导出中…' : '导出数据'),
+            h('button', {
+              key: 'import',
+              type: 'button',
+              style: css.btn,
+              disabled: Boolean(backupBusy),
+              onClick: pickBackupImport,
+              title: '导入 zip，并追加到本机数据目录',
+            }, backupBusy === 'import' ? '导入中…' : '导入数据'),
+            h('button', {
               key: 'refresh',
               type: 'button',
               style: css.btn,
@@ -3818,6 +3898,7 @@ window.__ModuleLoader__.load({
             }, t('refresh')),
           ]),
         ]),
+        backupNote ? h('div', { key: 'backup', style: { ...css.muted, margin: '0 0 8px' } }, backupNote) : null,
         h('div', { key: 'tabs', style: css.tabs }, [
           ['dossiers', t('tabDossiers')],
           ['portfolio', t('tabPortfolio')],
