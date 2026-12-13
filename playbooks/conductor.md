@@ -27,7 +27,7 @@ idea ──▶ research ──▶ plan ──▶ open ══▶ hold ──▶ c
 
 | 步 | 做什么 | 手册 | 写进档案的字段 |
 |---|---|---|---|
-| ① 买前调研 | 行业/生意/护城河/财务/估值/内部人 | `research` | `verdict` |
+| ① 买前调研 | 行业/生意/护城河/财务/估值/内部人（`stock_insiders`） | `research` | `verdict` |
 | ② 策略宪法 | 把结论翻成数字与红线 | `plan` | `constitution` + `plans.drawdownPlan` |
 | ③ 建仓 | 信号到了，按首笔上限买 | `entry` | `position` + 流水 |
 | ④ 加仓 | 只在假设被验证时加 | `add` | `position` + 流水 |

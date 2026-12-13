@@ -1042,6 +1042,142 @@ function mountLedger({ workbenchFetch, workbenchUrl, showPrompt }) {
       ])
     }
 
+    function insiderTone(action) {
+      if (action === 'buy' || action === 'buyback_cancel') return 'good'
+      if (action === 'sell') return 'bad'
+      if (action === 'buyback_incentive' || action === 'buyback_plan') return 'warn'
+      return 'neutral'
+    }
+
+    function formatShares(n) {
+      if (n == null || !Number.isFinite(Number(n))) return '—'
+      const v = Number(n)
+      if (Math.abs(v) >= 10000) return (v / 10000).toFixed(v >= 100000 ? 1 : 2) + ' 万股'
+      return String(Math.round(v)) + ' 股'
+    }
+
+    function InsiderPanel({ symbol, holding }) {
+      const [snap, setSnap] = useState(null)
+      const [error, setError] = useState('')
+      const [busy, setBusy] = useState(false)
+      const [openAll, setOpenAll] = useState(false)
+
+      const load = useCallback(async () => {
+        if (!symbol) return
+        setError('')
+        try {
+          const data = await api('/api/insiders?symbol=' + encodeURIComponent(symbol))
+          setSnap(data)
+        } catch (err) {
+          setError(err.message || String(err))
+          setSnap(null)
+        }
+      }, [symbol])
+
+      useEffect(() => {
+        setSnap(null)
+        setOpenAll(false)
+        setBusy(false)
+        load()
+      }, [load])
+
+      async function refresh() {
+        setBusy(true)
+        setError('')
+        try {
+          const fresh = await api('/api/insiders/refresh', {
+            method: 'POST',
+            body: JSON.stringify({ symbol, force: false }),
+          })
+          setSnap(fresh)
+        } catch (err) {
+          setError(err.message || String(err))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const summary = snap && snap.summary
+      const events = (snap && snap.events) || []
+      const shown = openAll ? events.slice(0, 40) : events.slice(0, 8)
+
+      return h(Section, {
+        title: '内部人行为',
+        right: h('div', { style: { display: 'flex', gap: 6, alignItems: 'center' } }, [
+          holding ? h('span', { key: 'h', style: css.chip('warn') }, '持有期核对') : null,
+          h('button', {
+            key: 'r',
+            type: 'button',
+            style: css.btn,
+            disabled: busy,
+            onClick: refresh,
+          }, busy ? '拉取中…' : '刷新'),
+        ]),
+      }, [
+        h('div', { key: 'hint', style: { ...css.muted, marginBottom: 8 } },
+          '董事会、高管与大股东的增减持，以及回购是注销还是用于激励。打开档案只显示已有记录，需要时点刷新。记录供对照结论和宪法，不作为买卖指令。'),
+        error ? h('div', { key: 'err', style: { ...css.danger, fontSize: 12, marginBottom: 8 } }, error) : null,
+        summary && snap && snap.found
+          ? h('div', { key: 'sum', style: { marginBottom: 8 } }, [
+            h('div', { key: 'head', style: { fontSize: 13, lineHeight: 1.5 } }, summary.headline || ''),
+            h('div', {
+              key: 'chips',
+              style: { display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+            }, [
+              h('span', { key: 'b', style: css.chip('good') }, '增持 ' + (summary.buys || 0)),
+              h('span', { key: 's', style: css.chip(summary.sells ? 'bad' : 'neutral') }, '减持 ' + (summary.sells || 0)),
+              h('span', { key: 'c', style: css.chip(summary.buybackCancel ? 'good' : 'neutral') }, '回购注销 ' + (summary.buybackCancel || 0)),
+              h('span', { key: 'i', style: css.chip(summary.buybackIncentive ? 'warn' : 'neutral') }, '回购激励 ' + (summary.buybackIncentive || 0)),
+            ]),
+            (summary.flags || []).length
+              ? h('ul', {
+                key: 'flags',
+                style: { margin: '8px 0 0', paddingLeft: 18, fontSize: 12, lineHeight: 1.5, color: 'var(--dsw-alias-label-secondary)' },
+              }, summary.flags.map((f, i) => h('li', { key: i }, f)))
+              : null,
+          ])
+          : h('div', { key: 'loading', style: css.muted }, busy ? '正在拉取内部人行为…' : (snap ? '尚未拉取。点右上角刷新后显示记录。' : '正在读取已有记录…')),
+        shown.length
+          ? h('div', { key: 'list', style: { display: 'grid', gap: 6, marginTop: 8 } }, shown.map((e) => h('div', {
+            key: e.id,
+            style: {
+              display: 'grid',
+              gridTemplateColumns: '78px minmax(0, 1fr) auto',
+              gap: 8,
+              alignItems: 'start',
+              padding: '6px 0',
+              borderTop: '0.5px solid var(--dsw-alias-border-l1)',
+              fontSize: 12,
+            },
+          }, [
+            h('div', { key: 'd', style: css.muted }, e.date || '—'),
+            h('div', { key: 'm' }, [
+              h('div', { key: 'a', style: { fontWeight: 600 } }, (e.actor || '—') + (e.role ? ' · ' + e.role : '')),
+              h('div', { key: 'n', style: { ...css.muted, marginTop: 2 } },
+                [formatShares(e.shares), e.price != null ? Number(e.price).toFixed(2) : null, e.note].filter(Boolean).join(' · ')),
+            ]),
+            h('span', { key: 't', style: css.chip(insiderTone(e.action)) }, e.actionLabel || e.action),
+          ])))
+          : (snap && snap.found && !busy
+            ? h('div', { key: 'empty', style: css.muted }, '近五年没有披露的增减持或回购记录。')
+            : null),
+        events.length > 8
+          ? h('button', {
+            key: 'more',
+            type: 'button',
+            style: { ...css.btnGhost, marginTop: 6, color: 'var(--dsw-alias-brand-primary)' },
+            onClick: () => setOpenAll(!openAll),
+          }, openAll ? '收起' : '查看更多（' + events.length + '）')
+          : null,
+        snap && snap.fetchedAt
+          ? h('div', { key: 'at', style: { ...css.muted, marginTop: 6 } }, '更新于 ' + String(snap.fetchedAt).slice(0, 19).replace('T', ' '))
+          : null,
+        snap && snap.sourceErrors && snap.sourceErrors.length
+          ? h('div', { key: 'se', style: { ...css.muted, marginTop: 4 } }, '部分来源未取到：' + snap.sourceErrors.slice(0, 2).join('；'))
+          : null,
+      ])
+    }
+
     function DetailPanel({ symbol, onContinue, onOpenPlaybook, onOpenPrompts }) {
       const [data, setData] = useState(null)
       const [guidance, setGuidance] = useState(null)
@@ -1300,6 +1436,8 @@ function mountLedger({ workbenchFetch, workbenchUrl, showPrompt }) {
           : null,
 
         holdingStage ? guardsBlock : null,
+
+        h(InsiderPanel, { key: 'insiders-' + symbol, symbol, holding: Boolean(holdingStage) }),
 
         h(Section, { key: 'verdict', title: '买前结论' },
           v

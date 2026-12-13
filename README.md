@@ -18,6 +18,7 @@
 | `stock_filings` | 近五年年报底稿：`check` / `fetch`（A巨潮 / H披露易 / 美SEC）/ `convert` / `prepare` / `read`；PDF·HTML→TXT 后才允许分析 |
 | `stock_data` | 近五年财报数据集：`set` 写入、`check` 看还缺什么（会告诉你每个科目去报表哪一行拿）、`get` 取回 |
 | `stock_notes` | 8 章 132 节财报笔记当检索器：`search` 定位到具体节号与原句、`toc` 看目录、`emit` 生成带调研水印的 HTML |
+| `stock_insiders` | 董事会、高管与大股东行为：`refresh` 拉取增减持与回购，`get` 看时间线，`add` 手工补记。区分回购注销与回购用于激励 |
 | `stock_charts` | 用数据集直接出图表概览 HTML：收入/利润/现金流/应收/存货/杠杆/ROE/PE/PB/股东回报/季度，只画有数据的图 |
 | `stock_report` | 把调研结论做成结论报告 HTML：报告头 / 结论带 / 五维打分 / 12 项排雷检查 / 图表 / 证据链 / 下一步。缺数据的项写"无法判断"，不猜 |
 | `stock_ttm` | 独立生成 A/H/美股周频 TTM PE 估值带 HTML |
@@ -28,7 +29,7 @@
 
 ```
 stock_next ──▶ stock_filings prepare（近五年年报 TXT）──▶ stock_data（从 TXT 摘数，check 通过）
-        ──▶ stock_notes（找依据）──▶ stock_charts（出图，可选）──▶ stock_os verdict（自动出结论报告 HTML）
+        ──▶ stock_insiders refresh（增减持与回购用途）──▶ stock_notes（找依据）──▶ stock_charts（出图，可选）──▶ stock_os verdict（自动出结论报告 HTML）
 ```
 
 年报底稿或数据集任一未齐，`verdict`（非 `na`）会被拒绝；底稿自动收集失败时**停止分析**，提示把文字型完整年报放到 `filings/<代码>/pdf/`（命名 `YYYY_公司_年报.pdf`）。确实拿不到时，唯一允许的结论是 `na`。写入 `verdict` 后会自动生成 `reports/<代码>-report.html`（A/H/美相同），不必再单独调 `stock_report`。
@@ -103,6 +104,7 @@ PDF 年报转 TXT 需要在实际运行 MCP 的插件安装目录执行一次 `n
   journal.jsonl         只追加的流水，一行一个动作
   filings/600519.SH/    年报底稿：pdf/YYYY_公司_年报.pdf + txt/同名.txt + manifest.json
   data/600519.SH.json   近五年财报数据集（stock_data 写入）
+  insiders/600519.SH.json  董事会/高管/大股东增减持与回购记录（stock_insiders 写入）
   reports/              生成的图表概览与结论报告 HTML
   _deleted/             被删档案的归档（文件名带时间戳）
 ```
@@ -132,6 +134,7 @@ stock_filings action=prepare symbol=600519.SH
 stock_filings action=read symbol=600519.SH year=2024 query=营业收入
 stock_data action=set symbol=600519.SH dataset={ years:[...], series:{ revenue:[...], netProfit:[...], opCash:[...], ... } }
 stock_data action=check symbol=600519.SH
+stock_insiders action=refresh symbol=600519.SH
 ```
 
 `stock_data check` 会逐项告诉你缺什么、去报表哪一行拿。数据完整之后，agent 会按 `research` 手册做九项核查，中途用 `stock_notes` 检索依据、用 `stock_charts` 出图，最后把结论写成 `verdict`：`pass` / `watch` / `fail` / `suspect` / `na`。只有 `pass` 和 `watch` 才允许往下走。
@@ -178,6 +181,7 @@ index.js           账本与调研工具
 lib/guidance.js     Agent 与面板共用的阶段路由（status / next）
 lib/dataset.js      近五年数据集的存储与完整性检查（verdict 的准入门槛）
 lib/notes.js        132 节笔记的解析、检索、带水印导出
+lib/insiders.js     董事会/高管/大股东增减持与回购：拉取、分类、摘要
 lib/charts.js       数据集 → 图表概览 HTML（ECharts，缺数据不画）
 lib/report.js       结论报告 HTML：12 项排雷检查、五维打分、证据链
 lib/prompts.js      八个阶段的提示词（面板与 docs/PROMPTS.md 同源）
