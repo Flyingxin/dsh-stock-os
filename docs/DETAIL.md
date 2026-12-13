@@ -64,7 +64,7 @@ stock_next symbol=AAPL.US
 - `reports/`：生成的图表概览与结论报告 HTML
 - `_deleted/`：被删档案的归档（文件名带时间戳）
 
-都是纯文本（PDF 除外），可以直接读、diff、备份。改 `config.dataDir` 可换目录。
+都是纯文本（PDF 除外），可以直接读、diff、备份。改 `config.dataDir` 可换目录。工作台可导出整个数据目录为 zip，也可导入该 zip 并追加到本机；解压后按原目录结构放进数据目录，插件会直接读取。
 
 ## 每个阶段用什么提示词
 

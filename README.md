@@ -113,6 +113,17 @@ PDF 年报转 TXT 需要在实际运行 MCP 的插件安装目录执行一次 `n
 
 Codex 和 DSH 默认读取同一个数据目录，可以读取已有账本。为同一账本记录交易时，安排一个会话写入。单独运行 `node mcp-server.js` 时可用 `STOCK_OS_DATA_DIR` 指定目录。
 
+工作台右上角「导出数据」会把该目录打成 zip。解压后把里面的文件放进另一台电脑的同一数据目录，插件即可读取。「导入数据」选择这个 zip，把本机还没有的文件追加进去；已有档案保留本机内容，流水、内部人记录和投资组合只合并尚未出现的条目。
+
+想把数据放到别处，**不要改仓库里的 `cordis.patch.yml`**，改你自己的 profile 补丁层：
+
+```yaml
+- id: stock-os
+  name: dsh-stock-os
+  config:
+    dataDir: 'D:\my-data\stock-os'
+```
+
 ---
 
 ## 四、一次完整的使用
@@ -182,6 +193,7 @@ lib/guidance.js     Agent 与面板共用的阶段路由（status / next）
 lib/dataset.js      近五年数据集的存储与完整性检查（verdict 的准入门槛）
 lib/notes.js        132 节笔记的解析、检索、带水印导出
 lib/insiders.js     董事会/高管/大股东增减持与回购：拉取、分类、摘要
+lib/backup.js       本地数据目录的 zip 导出与追加导入
 lib/charts.js       数据集 → 图表概览 HTML（ECharts，缺数据不画）
 lib/report.js       结论报告 HTML：12 项排雷检查、五维打分、证据链
 lib/prompts.js      八个阶段的提示词（面板与 docs/PROMPTS.md 同源）
