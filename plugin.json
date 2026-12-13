@@ -1,9 +1,11 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "stock-os",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Investment decision ledger with research playbooks, trade records, and HTML reports.",
-  "author": { "name": "Flyingxin" },
+  "author": {
+    "name": "Flyingxin"
+  },
   "repository": "https://github.com/Flyingxin/dsh-stock-os",
   "license": "MIT",
   "extensions": {

@@ -1464,9 +1464,9 @@ export function registerTools(ctx, config = {}) {
   }
 }
 
-export function apply(ctx, config = {}) {
+export function registerWorkbench(ctx, config = {}) {
   const dir = dataDir(config)
-  registerApi(ctx, {
+  return registerApi(ctx, {
     dir,
     handle,
     resolveGuidance,
@@ -1474,5 +1474,9 @@ export function apply(ctx, config = {}) {
     labDir: path.join(HERE, 'lab'),
     reportsDir: reportsDir(dir),
   })
+}
+
+export function apply(ctx, config = {}) {
+  registerWorkbench(ctx, config)
   registerTools(ctx, config)
 }

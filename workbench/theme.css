@@ -1,0 +1,44 @@
+:root {
+  color-scheme: light dark;
+  --dsw-alias-bg-base: light-dark(#f6f8fa, #14181d);
+  --dsw-alias-bg-layer-1: light-dark(white, #1d232a);
+  --dsw-alias-bg-layer-2: light-dark(#eef2f6, #262e37);
+  --dsw-alias-border-l1: light-dark(#dfe5ea, #353e49);
+  --dsw-alias-border-l2: light-dark(#83aca7, #588e88);
+  --dsw-alias-brand-primary: light-dark(#006b60, #6dd6c6);
+  --dsw-alias-interactive-bg-active: light-dark(#e4f4f0, #193b39);
+  --dsw-alias-interactive-bg-hover: var(--dsw-alias-bg-layer-2);
+  --dsw-alias-label-primary: light-dark(#182634, #edf2f7);
+  --dsw-alias-label-primary-foreground: light-dark(white, #102729);
+  --dsw-alias-label-secondary: light-dark(#485e71, #bfccda);
+  --dsw-alias-label-tertiary: light-dark(#607488, #9aafbf);
+  --dsw-alias-state-error-primary: light-dark(#ad3232, #ffa4a4);
+  --dsw-alias-state-success-primary: light-dark(#057152, #7be0b5);
+  --dsw-alias-state-warn-primary: light-dark(#935606, #ffd38d);
+}
+* { box-sizing: border-box }
+body {
+  margin: 0; height: 100dvh; display: flex; flex-direction: column;
+  background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary);
+  font: 14px system-ui, sans-serif;
+}
+body.embedded { min-height: 490px }
+#root { flex: 1; min-height: 0 }
+body > a { padding: 6px 22px; font-size: 12px; color: var(--dsw-alias-brand-primary); align-self: end }
+button, input, textarea, select { font: inherit }
+button { cursor: pointer }
+.tabs { overflow-x: auto; flex-shrink: 0; white-space: nowrap }
+dialog {
+  width: min(540px, 94vw); border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px; background: var(--dsw-alias-bg-layer-1); padding: 20px;
+}
+dialog::backdrop { background: #10182266 }
+dialog textarea { width: 100%; margin-top: 12px; padding: 8px; line-height: 1.6 }
+dialog footer { display: flex; gap: 8px; justify-content: end }
+dialog button { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l1) }
+#send { background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-foreground) }
+@media (max-width: 760px) {
+  header { flex-wrap: wrap; overflow-wrap: anywhere }
+  .dossiers { grid-template-columns: minmax(0, 1fr) !important }
+  .tabs { padding-inline: 10px !important }
+}

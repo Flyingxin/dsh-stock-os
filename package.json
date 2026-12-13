@@ -1,6 +1,6 @@
 {
   "name": "codex-stock-os",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Stock OS investment decision ledger for Codex.",
   "type": "module",
   "main": "index.js",
@@ -40,12 +40,17 @@
     "docs",
     "icon.svg",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "client.js",
+    "workbench"
   ],
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
     "pdfjs-dist": "^4.8.69"
+  },
+  "scripts": {
+    "workbench": "node workbench/start.js"
   }
 }

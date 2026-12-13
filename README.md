@@ -10,6 +10,7 @@
 
 | 能力 | 作用 |
 | --- | --- |
+| `stock_workbench` | 打开投资账本界面，同时返回当前 MCP 进程提供的本地浏览器链接 |
 | `stock_status` | **导航（只读）**：阶段、就绪度、硬拦；不传代码则列全部档案摘要 |
 | `stock_next` | **导航（只读）**：唯一主路径——该读哪本手册、建议调用序列、`chatPrompt`（面板与 Agent 共用） |
 | `stock_os` | 读写一只股票的档案：初始化、写结论、立宪法、定回撤预案、记交易、风控告警、追加流水、列档案、删档案、出报告 |
@@ -65,11 +66,30 @@ codex plugin add stock-os@stock-os-marketplace
 git clone --branch codex https://github.com/Flyingxin/dsh-stock-os.git
 ```
 
+### 从 0.5.2 更新
+
+通过 Git 安装的用户可刷新插件来源，再安装 0.6.0 版本。
+
+```powershell
+codex plugin marketplace upgrade stock-os-marketplace
+codex plugin add stock-os@stock-os-marketplace
+```
+
+使用本地仓库作为来源时，在 `codex` 分支拉取最新代码，再从插件目录重新安装。重启桌面端，在新会话中使用新版插件。
+
+### 打开工作台
+
+- 在支持 MCP Apps 入口的桌面端，从全局侧栏或对话的内容标签页选择「投资账本」。[入口规范](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#mcp-app-entrypoints)
+- 在对话中输入「打开投资账本工作台」，助手会调用 `stock_workbench`。也可以点击返回的本地链接。MCP 进程退出后链接失效，再次调用可获取新链接。
+- 在项目根目录运行 `npm run workbench`，可以独立使用浏览器版。打开终端输出的地址，按 Ctrl+C 停止服务。服务仅监听本机回环地址，使用随机端口和临时路径。
+
+十个标签页包括工作台、投资组合、TTM 估值、政策日历、美元潮汐、手册、提示词、流水、财报笔记和可支配时间。调研、估值和组合分析可先预览提示词。支持发送消息的面板可把提示词发到对话，浏览器版可复制后粘贴到 Codex。若面板限制本地内嵌网页或下载，可用顶部链接打开浏览器版。
+
 ### 验证与 PDF 转换
 
 新建 Codex 会话，输入「用投资账本列出已有档案」，确认 `stock_status` 返回档案列表与数据目录。
 
-PDF 年报转 TXT 需要在实际运行 MCP 的插件安装目录执行一次 `npm ci`。默认目录为 `~/.codex/plugins/cache/stock-os-marketplace/stock-os/local/`。插件更新后若依赖被清理，在该目录重新执行。账本查询、手册以及 HTML 年报转换可直接使用。
+PDF 年报转 TXT 需要在实际运行 MCP 的插件安装目录执行一次 `npm ci`。目录通常为 `~/.codex/plugins/cache/stock-os-marketplace/stock-os/0.6.0/` 或同级的 `local/`。插件更新后若依赖被清理，在该目录重新执行。工作台自带 React 和 Chart.js。实时行情、宏观数据刷新及部分报告图表需要联网。
 
 ---
 
@@ -129,7 +149,7 @@ stock_report action=emit symbol=600519.SH
 ### 网页与离线资料
 
 - Codex 通过会话调用账本工具。图表、调研结论和估值工具返回生成的 HTML 本地路径。
-- DSH 专用的侧栏、组合面板和会话跳转保留在 `dsh` 分支。独立的人生账本可直接打开 `lab/life-time.html`。
+- 旧档案中的 DSH 会话 ID 仅用于留痕。点击「按此继续对话」可在 Codex 中预览当前档案的下一步提示词。
 - 离线提示词见 `docs/PROMPTS.md`。
 
 ---
@@ -151,6 +171,8 @@ stock_report action=emit symbol=600519.SH
 plugin.json        Codex 插件清单
 mcp.json           MCP 启动配置
 mcp-server.js      将账本工具注册为本地 MCP 工具
+client.js          面板和浏览器共用的 React 工作台
+workbench/         MCP Apps 通信、本地服务、样式与前端运行库
 skills/stock-os/   Codex 调研与交易记录工作流
 index.js           账本与调研工具
 lib/guidance.js     Agent 与面板共用的阶段路由（status / next）

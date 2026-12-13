@@ -1,20 +1,48 @@
-/**
- * Client half of dsh-stock-os.
- * Sidebar panellist entry + main page: dossiers / meetings / playbooks / journal.
- * Data comes from Host prefix /stock-os/api/* (see lib/api.js).
- */
-window.__ModuleLoader__.load({
-  id: 'dsh-stock-os',
-  factory(require) {
-    const React = require('react')
+// Shared by the Codex MCP App and the local browser workbench.
+function mountLedger({ workbenchFetch, workbenchUrl, showPrompt }) {
+    const dictionaries = {
+          zh: {
+            panel: '投资账本',
+            title: '投资决策账本',
+            subtitle: '先看状态，再动手；规则写在交易之前',
+            refresh: '刷新',
+            tabDossiers: '工作台',
+            tabPortfolio: '投资组合',
+            tabTtm: 'TTM估值',
+            tabMeetings: '政策日历',
+            tabMacro: '美元潮汐',
+            tabPlaybooks: '手册',
+            tabPrompts: '提示词',
+            tabJournal: '流水',
+            tabNotes: '财报笔记',
+            tabLifetime: '可支配时间',
+            newDossier: '开始调研',
+          },
+          en: {
+            panel: 'Ledger',
+            title: 'Investment decision ledger',
+            subtitle: 'Status first; rules before trades',
+            refresh: 'Refresh',
+            tabDossiers: 'Workspace',
+            tabPortfolio: 'Portfolio',
+            tabTtm: 'TTM valuation',
+            tabMeetings: 'Policy calendar',
+            tabMacro: 'Dollar tide',
+            tabPlaybooks: 'Playbooks',
+            tabPrompts: 'Prompts',
+            tabJournal: 'Journal',
+            tabNotes: 'Fin. notes',
+            tabLifetime: 'Disposable time',
+            newDossier: 'Start research',
+          },
+    }
+    const messages = navigator.language.startsWith('zh') ? dictionaries.zh : dictionaries.en
     const { useState, useEffect, useCallback, useRef, createElement: h, Fragment } = React
 
-    const NS = 'stock-os'
-    const PANEL_ID = 'stock-os'
     const API = '/stock-os'
-    const NOTES_URL = '/stock-os/fin-notes.html'
-    const MACRO_URL = '/stock-os/macro/forecast-charts.html'
-    const LIFE_TIME_URL = '/stock-os/life-time.html'
+    const NOTES_URL = workbenchUrl('/stock-os/fin-notes.html')
+    const MACRO_URL = workbenchUrl('/stock-os/macro/forecast-charts.html')
+    const LIFE_TIME_URL = workbenchUrl('/stock-os/life-time.html')
     const STAGE_ORDER = ['idea', 'research', 'plan', 'open', 'hold', 'closed']
     const STAGE_LABEL = {
       idea: '立项',
@@ -385,7 +413,7 @@ window.__ModuleLoader__.load({
     }
 
     async function api(path, options) {
-      const res = await fetch(API + path, {
+      const res = await workbenchFetch(API + path, {
         credentials: 'same-origin',
         headers: options && options.body
           ? { 'content-type': 'application/json' }
@@ -402,26 +430,6 @@ window.__ModuleLoader__.load({
       if (status === 'watch') return 'warn'
       if (status === 'fail' || status === 'suspect') return 'bad'
       return 'neutral'
-    }
-
-    function LedgerIcon({ size = 18, active }) {
-      return h(
-        'svg',
-        {
-          width: size,
-          height: size,
-          viewBox: '0 0 24 24',
-          fill: 'none',
-          stroke: 'currentColor',
-          strokeWidth: 1.6,
-          strokeLinecap: 'round',
-          strokeLinejoin: 'round',
-          style: { opacity: active ? 1 : 0.72 },
-          'aria-hidden': true,
-        },
-        h('rect', { x: 4, y: 3, width: 16, height: 18, rx: 2 }),
-        h('path', { d: 'M8 8h8M8 12h8M8 16h5' }),
-      )
     }
 
     function Section({ title, children, right }) {
@@ -573,118 +581,9 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    /**
-     * Workspace navigation service. `ctx.get` bypasses the inject gate, so this
-     * works even when the plugin was not declared with `uiWorkspace` injected;
-     * the direct property read stays as a fallback for older clients.
-     */
-    function workspaceNav(ctx) {
-      try {
-        if (ctx && typeof ctx.get === 'function') {
-          const service = ctx.get('uiWorkspace')
-          if (service) return service
-        }
-      } catch {
-        // not injected in this build — try the property below
-      }
-      try {
-        if (ctx && ctx.uiWorkspace) return ctx.uiWorkspace
-      } catch {
-        // ignore
-      }
-      return null
-    }
-
-    function ctxService(ctx, name) {
-      try {
-        if (ctx && typeof ctx.get === 'function') {
-          const service = ctx.get(name)
-          if (service) return service
-        }
-      } catch {
-        // not available
-      }
-      try {
-        if (ctx && ctx[name]) return ctx[name]
-      } catch {
-        // ignore
-      }
-      return null
-    }
-
-    /** Current main-view conversation SessionId, if any. */
-    function currentMainSessionId(ctx) {
-      const sessions = ctxService(ctx, 'sessions')
-      if (!sessions || !sessions.list || typeof sessions.list.getSnapshot !== 'function') return null
-      try {
-        const byId = sessions.list.getSnapshot().byId || {}
-        const hit = Object.values(byId).find((s) => ((s && s.retainedBy && s.retainedBy.mainView) || 0) > 0)
-        return (hit && hit.id) || null
-      } catch {
-        return null
-      }
-    }
-
-    /**
-     * Put prompt into the current conversation draft when one exists;
-     * otherwise open a new session. Returns 'current' | 'new' | 'clipboard'.
-     */
-    function sendPromptToChat(ctx, prompt, { forceNew = false } = {}) {
-      const nav = workspaceNav(ctx)
-      const sessions = ctxService(ctx, 'sessions')
-      const conversation = ctxService(ctx, 'conversation')
-      const layout = ctxService(ctx, 'layout')
-      const currentId = forceNew ? null : currentMainSessionId(ctx)
-
-      if (currentId && sessions && conversation && conversation.input
-        && typeof conversation.input.requestDraftInitialization === 'function'
-        && typeof sessions.binding === 'function') {
-        try {
-          const binding = sessions.binding(currentId)
-          if (binding) {
-            const result = conversation.input.requestDraftInitialization(binding, {
-              prompt,
-              whenDraftExists: 'replace',
-            })
-            if (result !== 'blocked') {
-              try {
-                if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(null)
-              } catch {
-                // stay on current panel
-              }
-              try {
-                if (nav && typeof nav.openSession === 'function') nav.openSession(currentId)
-              } catch {
-                // draft already written
-              }
-              return 'current'
-            }
-          }
-        } catch {
-          // fall through to new session
-        }
-      }
-
-      try {
-        if (nav && typeof nav.startSession === 'function') {
-          nav.startSession(undefined, { prompt, whenDraftExists: 'replace' })
-          return 'new'
-        }
-        throw new Error('当前客户端不支持直接新建会话，提示词已复制到剪贴板')
-      } catch (err) {
-        try {
-          if (navigator.clipboard) navigator.clipboard.writeText(prompt)
-        } catch {
-          // ignore
-        }
-        throw err
-      }
-    }
-
-    function StartResearch({ ctx }) {
+    function StartResearch() {
       const [symbol, setSymbol] = useState('')
       const [name, setName] = useState('')
-      const [error, setError] = useState('')
 
       function open() {
         const sym = symbol.trim().toUpperCase()
@@ -692,22 +591,7 @@ window.__ModuleLoader__.load({
         const prompt = sym
           ? '调研 ' + who + '。先 stock_os init（若尚无档案），再 stock_next 看下一步；先 stock_filings prepare 凑齐近五年年报 TXT，再从 TXT 写入 stock_data 并用 check 确认，再用 stock_notes / stock_charts，最后按 research 手册写 stock_os verdict。底稿或数据不齐就不要写结论。'
           : '我想开始调研一只股票：先问我代码、公司名、账户资金规模和关注点，然后 stock_status / stock_next，从 stock_filings prepare 收集近五年年报底稿开始。'
-        setError('')
-        try {
-          const nav = workspaceNav(ctx)
-          if (nav && typeof nav.startSession === 'function') {
-            nav.startSession(undefined, { prompt, whenDraftExists: 'replace' })
-            return
-          }
-          throw new Error('当前客户端不支持直接新建会话，提示词已复制到剪贴板')
-        } catch (err) {
-          setError(err.message || String(err))
-          try {
-            if (navigator.clipboard) navigator.clipboard.writeText(prompt)
-          } catch {
-            // ignore
-          }
-        }
+        showPrompt(prompt)
       }
 
       return h('div', { style: { display: 'grid', gap: 8 } }, [
@@ -726,14 +610,13 @@ window.__ModuleLoader__.load({
           onChange: (e) => setName(e.target.value),
         }),
         h('div', { key: 'hint', style: css.muted },
-          '会在新对话里附上调研提示词；档案由 agent 在调研阶段用 stock_os init 创建。'),
-        error ? h('div', { key: 'err', style: { ...css.muted, ...css.danger } }, error) : null,
+          '在 Codex 对话中发送调研提示词后，由助手创建档案。'),
         h('button', {
           key: 'go',
           type: 'button',
           style: css.btnPrimary,
           onClick: open,
-        }, '在新对话里开始调研'),
+        }, '预览调研提示词'),
       ])
     }
 
@@ -787,7 +670,7 @@ window.__ModuleLoader__.load({
             h('div', { key: 'b', style: { display: 'flex', gap: 8 } }, [
               h('a', {
                 key: 'open',
-                href: url,
+                href: workbenchUrl(url),
                 target: '_blank',
                 rel: 'noopener',
                 style: { ...css.btn, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' },
@@ -802,7 +685,7 @@ window.__ModuleLoader__.load({
           ]),
           h('iframe', {
             key: 'f',
-            src: url,
+            src: workbenchUrl(url),
             title: title || 'TTM 估值报告',
             style: {
               flex: 1,
@@ -815,7 +698,7 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    function TtmValuation({ ctx }) {
+    function TtmValuation() {
       const [symbol, setSymbol] = useState('')
       const [years, setYears] = useState('8')
       const [error, setError] = useState('')
@@ -879,21 +762,7 @@ window.__ModuleLoader__.load({
         }
         const prompt = ttmPrompt(sym, y)
         setError('')
-        try {
-          const nav = workspaceNav(ctx)
-          if (nav && typeof nav.startSession === 'function') {
-            nav.startSession(undefined, { prompt, whenDraftExists: 'replace' })
-            return
-          }
-          throw new Error('当前客户端不支持直接新建会话，提示词已复制到剪贴板')
-        } catch (err) {
-          setError(err.message || String(err))
-          try {
-            if (navigator.clipboard) navigator.clipboard.writeText(prompt)
-          } catch {
-            // ignore
-          }
-        }
+        showPrompt(prompt)
       }
 
       async function generateDirect() {
@@ -1008,7 +877,7 @@ window.__ModuleLoader__.load({
               h('span', { key: 'yr', style: css.muted }, '1–10 年，默认 8'),
             ]),
             h('div', { key: 'hint', style: css.muted },
-              '「新对话」会附上 stock_ttm 提示词；「直接生成」跳过 Agent，面板内出图（便于自测）。'),
+              '选择生成估值提示词，或直接在工作台出图。'),
             error ? h('div', { key: 'err', style: { ...css.muted, ...css.danger } }, error) : null,
             h('div', { key: 'actions', style: { display: 'flex', flexWrap: 'wrap', gap: 8 } }, [
               h('button', {
@@ -1016,7 +885,7 @@ window.__ModuleLoader__.load({
                 type: 'button',
                 style: css.btnPrimary,
                 onClick: openChat,
-              }, '在新对话里开始估值'),
+              }, '预览估值提示词'),
               h('button', {
                 key: 'direct',
                 type: 'button',
@@ -1254,15 +1123,13 @@ window.__ModuleLoader__.load({
           + '：先 stock_next，再按返回的手册与建议调用推进。'
       }
 
-      function copyPrompt() {
+      async function copyPrompt() {
         try {
-          if (navigator.clipboard) {
-            navigator.clipboard.writeText(chatPromptText())
-            setCopied(true)
-            setTimeout(() => setCopied(false), 1500)
-          }
+          await navigator.clipboard.writeText(chatPromptText())
+          setCopied(true)
+          setTimeout(() => setCopied(false), 1500)
         } catch {
-          // ignore
+          showPrompt(chatPromptText())
         }
       }
 
@@ -1381,9 +1248,7 @@ window.__ModuleLoader__.load({
                 key: 'continue',
                 type: 'button',
                 style: css.btnPrimary,
-                title: d.sessionId
-                  ? '跳到写下这份档案的会话'
-                  : '新开对话并附上下一步提示词',
+                title: '预览下一步提示词',
                 onClick: () => onContinue && onContinue(d, chatPromptText()),
               }, '按此继续对话'),
             ]),
@@ -1414,7 +1279,7 @@ window.__ModuleLoader__.load({
           report && report.url
             ? h('div', { key: 'rlink', style: { marginTop: 8, fontSize: 12 } }, [
               h('a', {
-                href: report.url,
+                href: workbenchUrl(report.url),
                 target: '_blank',
                 rel: 'noopener',
                 style: { color: 'var(--dsw-alias-brand-primary)' },
@@ -1580,7 +1445,7 @@ window.__ModuleLoader__.load({
               h('div', { key: 'b', style: { display: 'flex', gap: 8 } }, [
                 h('a', {
                   key: 'open',
-                  href: preview,
+                  href: workbenchUrl(preview),
                   target: '_blank',
                   rel: 'noopener',
                   style: { ...css.btn, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' },
@@ -1595,7 +1460,7 @@ window.__ModuleLoader__.load({
             ]),
             h('iframe', {
               key: 'f',
-              src: preview,
+              src: workbenchUrl(preview),
               title: '结论报告',
               style: {
                 flex: 1,
@@ -2646,7 +2511,7 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    function PortfolioView({ ctx }) {
+    function PortfolioView() {
       const todayKey = localDateKey()
       const [taxonomy, setTaxonomy] = useState([])
       const [items, setItems] = useState([])
@@ -2750,14 +2615,7 @@ window.__ModuleLoader__.load({
       function analyzeInChat() {
         const prompt = buildLocalChatPrompt(items, currency, taxonomy)
         setError('')
-        try {
-          const mode = sendPromptToChat(ctx, prompt, { forceNew: false })
-          setStatus(mode === 'current'
-            ? '已写入当前对话草稿，可直接发送'
-            : '已开新对话并填入组合分析提示词')
-        } catch (err) {
-          setError(err.message || String(err))
-        }
+        showPrompt(prompt)
       }
 
       function openExportPopover() {
@@ -2794,7 +2652,7 @@ window.__ModuleLoader__.load({
           const qs = new URLSearchParams()
           qs.set('from', from)
           qs.set('to', to)
-          const res = await fetch(API + '/api/portfolio/export?' + qs.toString(), {
+          const res = await workbenchFetch(API + '/api/portfolio/export?' + qs.toString(), {
             credentials: 'same-origin',
           })
           if (!res.ok) {
@@ -2887,7 +2745,7 @@ window.__ModuleLoader__.load({
           h('div', { key: 'txt', style: { minWidth: 220, flex: '1 1 280px' } }, [
             h('div', { key: 't', style: { fontSize: 14, fontWeight: 650 } }, '手工资产配置'),
             h('div', { key: 's', style: { ...css.muted, marginTop: 4, lineHeight: 1.5 } },
-              '每天保存只留一条历史（当天最后一次）。导出 Excel 可在悬浮日历里选时间范围。「发送到对话分析」有当前对话则接着发，否则开新对话。'),
+              '每天保存只留一条历史（当天最后一次）。导出 Excel 可在悬浮日历里选时间范围。'),
             status ? h('div', { key: 'st', style: { ...css.muted, marginTop: 6 } }, status) : null,
           ]),
           h('div', { key: 'actions', style: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' } }, [
@@ -2915,9 +2773,9 @@ window.__ModuleLoader__.load({
               key: 'chat',
               type: 'button',
               style: css.btn,
-              title: '有当前对话则写入该对话草稿；否则自动开新对话',
+              title: '预览组合分析提示词',
               onClick: analyzeInChat,
-            }, '发送到对话分析'),
+            }, '组合分析提示词'),
             h('div', {
               key: 'exportWrap',
               ref: exportBtnRef,
@@ -3582,27 +3440,29 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    function LedgerPage({ ctx }) {
+    function LedgerPage() {
       const [tab, setTab] = useState('dossiers')
       const [rows, setRows] = useState([])
       const [stats, setStats] = useState({ holding: 0, byStage: {} })
       const [dir, setDir] = useState('')
+      const [revision, setRevision] = useState(0)
       const [selected, setSelected] = useState('')
       const [filter, setFilter] = useState('')
       const [error, setError] = useState('')
       const [playbookStage, setPlaybookStage] = useState('conductor')
       const [researchOpen, setResearchOpen] = useState(false)
-      const t = ctx.locale.bind(NS)
+      const t = key => messages[key]
       const selectedRow = rows.find((r) => r.symbol === selected) || null
 
       const refresh = useCallback(async () => {
         try {
           const data = await api('/api/list')
           setRows(data.rows || [])
+          setRevision(value => value + 1)
           setStats(data.stats || { holding: 0, byStage: {} })
           setDir(data.dir || '')
           setError('')
-          if (!selected && data.rows && data.rows[0]) setSelected(data.rows[0].symbol)
+          if (!data.rows?.some(row => row.symbol === selected)) setSelected(data.rows?.[0]?.symbol || '')
         } catch (err) {
           setError(err.message || String(err))
         }
@@ -3617,28 +3477,7 @@ window.__ModuleLoader__.load({
           '打开 ' + symbol + (dossier.name ? '（' + dossier.name + '）' : '')
           + '：先 stock_next，再按返回的手册与建议调用推进。'
         )
-        const nav = workspaceNav(ctx)
-        if (dossier.sessionId && nav && typeof nav.openSession === 'function') {
-          try {
-            nav.openSession(dossier.sessionId)
-            return
-          } catch {
-            // 会话可能已被删除，退回新开一个
-          }
-        }
-        try {
-          if (nav && typeof nav.startSession === 'function') {
-            nav.startSession(undefined, { prompt, whenDraftExists: 'replace' })
-            return
-          }
-        } catch {
-          // fall through
-        }
-        try {
-          if (navigator.clipboard) navigator.clipboard.writeText(prompt)
-        } catch {
-          // ignore
-        }
+        showPrompt(prompt)
       }
 
       async function removeDossier(symbol) {
@@ -3680,7 +3519,7 @@ window.__ModuleLoader__.load({
             }, t('refresh')),
           ]),
         ]),
-        h('div', { key: 'tabs', style: css.tabs }, [
+        h('div', { key: 'tabs', className: 'tabs', style: css.tabs }, [
           ['dossiers', t('tabDossiers')],
           ['portfolio', t('tabPortfolio')],
           ['ttm', t('tabTtm')],
@@ -3707,7 +3546,7 @@ window.__ModuleLoader__.load({
             key: 'err',
             style: { ...css.card, ...css.danger, marginBottom: 12 },
           }, error) : null,
-          tab === 'dossiers' ? h('div', { key: 'd', style: css.grid }, [
+          tab === 'dossiers' ? h('div', { key: 'd', className: 'dossiers', style: css.grid }, [
             h('div', { key: 'left' }, [
               h(DossierList, {
                 key: 'list',
@@ -3734,20 +3573,21 @@ window.__ModuleLoader__.load({
                   onClick: () => setResearchOpen(!researchOpen),
                 }, (researchOpen ? '▾ ' : '▸ ') + t('newDossier')),
                 researchOpen
-                  ? h(StartResearch, { key: 'form', ctx })
+                  ? h(StartResearch, { key: 'form' })
                   : h('div', { key: 'hint', style: { ...css.muted, marginTop: 4 } },
-                    '填代码后开新对话，从年报底稿准备开始。'),
+                    '填写代码，生成调研提示词。'),
               ]),
             ]),
             h('div', { key: 'right' }, h(DetailPanel, {
+              key: revision,
               symbol: selected,
               onContinue: continueInChat,
               onOpenPlaybook: openPlaybook,
               onOpenPrompts: () => setTab('prompts'),
             })),
           ]) : null,
-          tab === 'portfolio' ? h(PortfolioView, { key: 'pf', ctx }) : null,
-          tab === 'ttm' ? h(TtmValuation, { key: 'ttm', ctx }) : null,
+          tab === 'portfolio' ? h(PortfolioView, { key: 'pf' }) : null,
+          tab === 'ttm' ? h(TtmValuation, { key: 'ttm' }) : null,
           tab === 'meetings' ? h(MeetingsCalendarView, { key: 'meetings' }) : null,
           tab === 'macro' ? h(MacroView, { key: 'macro' }) : null,
           tab === 'playbooks' ? h(PlaybooksView, {
@@ -3791,15 +3631,13 @@ window.__ModuleLoader__.load({
         return fillPromptTemplate(text, { symbol, name, qty, avgCost })
       }
 
-      function copy(id, text) {
+      async function copy(id, text) {
         try {
-          if (navigator.clipboard) {
-            navigator.clipboard.writeText(filled(text))
-            setCopied(id)
-            setTimeout(() => setCopied(''), 1500)
-          }
+          await navigator.clipboard.writeText(filled(text))
+          setCopied(id)
+          setTimeout(() => setCopied(''), 1500)
         } catch {
-          // ignore
+          showPrompt(filled(text))
         }
       }
 
@@ -3927,70 +3765,5 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    if (typeof window !== 'undefined' && typeof window.__STOCK_OS_TEST__ === 'function') {
-      window.__STOCK_OS_TEST__({ LedgerPage, DetailPanel, DossierList, StartResearch, TtmValuation, PromptsView, PortfolioView })
-    }
-
-    return {
-      inject: ['slots', 'locale'],
-
-      apply(ctx) {
-        ctx.effect(() => ctx.locale.register(NS, {
-          zh: {
-            panel: '投资账本',
-            title: '投资决策账本',
-            subtitle: '先看状态，再动手；规则写在交易之前',
-            refresh: '刷新',
-            tabDossiers: '工作台',
-            tabPortfolio: '投资组合',
-            tabTtm: 'TTM估值',
-            tabMeetings: '政策日历',
-            tabMacro: '美元潮汐',
-            tabPlaybooks: '手册',
-            tabPrompts: '提示词',
-            tabJournal: '流水',
-            tabNotes: '财报笔记',
-            tabLifetime: '可支配时间',
-            newDossier: '开始调研',
-          },
-          en: {
-            panel: 'Ledger',
-            title: 'Investment decision ledger',
-            subtitle: 'Status first; rules before trades',
-            refresh: 'Refresh',
-            tabDossiers: 'Workspace',
-            tabPortfolio: 'Portfolio',
-            tabTtm: 'TTM valuation',
-            tabMeetings: 'Policy calendar',
-            tabMacro: 'Dollar tide',
-            tabPlaybooks: 'Playbooks',
-            tabPrompts: 'Prompts',
-            tabJournal: 'Journal',
-            tabNotes: 'Fin. notes',
-            tabLifetime: 'Disposable time',
-            newDossier: 'Start research',
-          },
-        }), 'stock-os: dictionaries')
-
-        const t = ctx.locale.bind(NS)
-
-        ctx.slots.inject('sidebar.panellist', () =>
-          ctx.slots.register({
-            name: 'sidebar.panellist',
-            id: PANEL_ID,
-            order: 24,
-            locale: NS,
-            label: () => t('panel'),
-          }, LedgerIcon),
-        )
-
-        ctx.slots.inject('main', () =>
-          ctx.slots.register(
-            { name: 'main', key: PANEL_ID, locale: NS },
-            () => h(LedgerPage, { ctx }),
-          ),
-        )
-      },
-    }
-  },
-})
+    ReactDOM.createRoot(document.getElementById('root')).render(h(LedgerPage))
+}
