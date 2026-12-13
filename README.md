@@ -1,6 +1,6 @@
-# dsh-stock-os · 投资决策账本
+# Stock OS · Codex 投资决策账本
 
-给 DeepSeek Harness（DSH）用的一个插件：**把买卖规则写在交易之前，把每一个动作记成一条流水。**
+在 Codex 对话里使用的投资账本插件。**把买卖规则写在交易之前，把每一个动作记成一条流水。**
 
 它不预测涨跌，也不替你下单。它解决的是另一件事——大多数人亏钱不是因为没有观点，而是因为观点随时改：买的时候没有规则，跌的时候临时找理由，赚的时候忘了当初为什么买。这个插件把决策过程变成可以回溯的账本，让"当时怎么想的"有据可查。
 
@@ -19,7 +19,7 @@
 | `stock_notes` | 8 章 132 节财报笔记当检索器：`search` 定位到具体节号与原句、`toc` 看目录、`emit` 生成带调研水印的 HTML |
 | `stock_charts` | 用数据集直接出图表概览 HTML：收入/利润/现金流/应收/存货/杠杆/ROE/PE/PB/股东回报/季度，只画有数据的图 |
 | `stock_report` | 把调研结论做成结论报告 HTML：报告头 / 结论带 / 五维打分 / 12 项排雷检查 / 图表 / 证据链 / 下一步。缺数据的项写"无法判断"，不猜 |
-| 侧栏「投资账本」 | **工作台**（下一步英雄区 + 就绪度）与资料页（手册 / 提示词 / 流水 / 笔记）；与 Agent 共用 guidance |
+| `stock_ttm` | 独立生成 A/H/美股周频 TTM PE 估值带 HTML |
 
 涉及个股时先 `stock_status` / `stock_next`，再按返回的 `suggestedCalls` 执行写操作。代码支持 A/H 股（`600519.SH` / `00700.HK`）与美股（`AAPL` / `AAPL.US` / `TSLA.NASDAQ`；裸美股代码会归一成 `*.US`）。
 
@@ -46,35 +46,30 @@ idea ──▶ research ──▶ plan ──▶ open ──▶ hold ──▶ c
 
 ## 二、安装
 
-### 方式 A：从 GitHub 装（推荐给其他人用）
+先安装 Node.js 18 或以上版本，并确认 Codex 能在 PATH 中找到 `node`。
 
-在 DSH 的插件市场里选"从 GitHub 安装"，填：
-
-```
-github:Flyingxin/dsh-stock-os
-```
-
-或者让 DSH 里的 agent 直接装（把仓库地址原样给它）：
-
-```
-用 plugin_manager 安装 github:Flyingxin/dsh-stock-os
-```
-
-安装完成后，在插件列表里确认 `dsh-stock-os` 处于启用状态。
-
-### 方式 B：本地目录装（自己改代码时用）
+### Codex CLI
 
 ```powershell
-git clone https://github.com/Flyingxin/dsh-stock-os.git
+codex plugin marketplace add Flyingxin/dsh-stock-os --ref codex
+codex plugin add stock-os@stock-os-marketplace
 ```
 
-然后把**克隆下来的目录**作为安装目标装进 profile。本地改代码前在仓库根目录执行一次 `npm install`（年报 PDF 转 TXT 依赖 `pdfjs-dist`）。装好后改代码不会自动生效，需要在插件列表里关一次再开一次，让 DSH 重新加载。
+从本地开发目录安装时，克隆 `codex` 分支，在仓库根目录执行 `codex plugin marketplace add .`，再执行上面的插件安装命令。
 
-### 装完检查
+### Codex 桌面端
 
-- 工具列表里出现 `stock_status`、`stock_next`、`stock_os`、`stock_playbook`、`stock_filings`、`stock_data`、`stock_notes`、`stock_charts`、`stock_report`；
-- 插件详情页能显示标题与图标（来自 `locale/` 与 `icon.svg`）；
-- 第一次调用 `stock_status`（不传 symbol）或 `stock_os` 加 `action: "list"`，返回"还没有档案"，并告诉你数据目录在哪里。
+克隆并打开 `codex` 分支所在项目，在插件目录选择 **Stock OS** 来源，安装 **投资账本**。添加来源后如未显示，重启桌面端。
+
+```powershell
+git clone --branch codex https://github.com/Flyingxin/dsh-stock-os.git
+```
+
+### 验证与 PDF 转换
+
+新建 Codex 会话，输入「用投资账本列出已有档案」，确认 `stock_status` 返回档案列表与数据目录。
+
+PDF 年报转 TXT 需要在实际运行 MCP 的插件安装目录执行一次 `npm ci`。默认目录为 `~/.codex/plugins/cache/stock-os-marketplace/stock-os/local/`。插件更新后若依赖被清理，在该目录重新执行。账本查询、手册以及 HTML 年报转换可直接使用。
 
 ---
 
@@ -94,14 +89,7 @@ git clone https://github.com/Flyingxin/dsh-stock-os.git
 
 `journal.jsonl` 是**只追加**的：写错了不删，追加一条 `correction`。删除档案也只是把它移到 `_deleted/`，流水一行不动。这是刻意的——账本的价值在于留痕，不在好看。
 
-想把数据放到别处，**不要改仓库里的 `cordis.patch.yml`**，改你自己的 profile 补丁层：
-
-```yaml
-- id: stock-os
-  name: dsh-stock-os
-  config:
-    dataDir: 'D:\my-data\stock-os'
-```
+Codex 和 DSH 默认读取同一个数据目录，可以读取已有账本。为同一账本记录交易时，安排一个会话写入。单独运行 `node mcp-server.js` 时可用 `STOCK_OS_DATA_DIR` 指定目录。
 
 ---
 
@@ -138,11 +126,10 @@ stock_report action=emit symbol=600519.SH
 
 再往后：记首笔、记加仓、跑风控、减仓、清仓、复盘。每一步都可以只做一半就停，档案会记住停在哪；不确定时再调一次 `stock_next`。
 
-### 面板怎么用
+### 网页与离线资料
 
-- **工作台**：左侧列表可搜、可删（悬停后点删，再点确认）；右侧顶部是「下一步」英雄区（与 `stock_next` 同源）、「就绪度」五格，以及「按此继续对话」（塞入同一条 `chatPrompt`）。
-- **开始调研**：展开列表底表单 → 填代码 → 新对话附调研提示词；档案由 agent 在调研阶段 `stock_os init` 创建。
-- **提示词 / 流水 / 手册**：带当前选中档案上下文（提示词自动替换 `{{symbol}}`；流水默认按标的过滤）。
+- Codex 通过会话调用账本工具。图表、调研结论和估值工具返回生成的 HTML 本地路径。
+- DSH 专用的侧栏、组合面板和会话跳转保留在 `dsh` 分支。独立的人生账本可直接打开 `lab/life-time.html`。
 - 离线提示词见 `docs/PROMPTS.md`。
 
 ---
@@ -160,17 +147,20 @@ stock_report action=emit symbol=600519.SH
 ## 六、目录
 
 ```
-index.js            Host：工具 + /stock-os API（零第三方依赖）
-client.js           Client：侧栏入口与主区页面（工作台）
-lib/api.js          面板数据面（含 /api/status、/api/next、/api/data、/api/report…）
+.agents/plugins/   Codex 本地插件目录配置
+plugin.json        Codex 插件清单
+mcp.json           MCP 启动配置
+mcp-server.js      将账本工具注册为本地 MCP 工具
+skills/stock-os/   Codex 调研与交易记录工作流
+index.js           账本与调研工具
 lib/guidance.js     Agent 与面板共用的阶段路由（status / next）
 lib/dataset.js      近五年数据集的存储与完整性检查（verdict 的准入门槛）
 lib/notes.js        132 节笔记的解析、检索、带水印导出
 lib/charts.js       数据集 → 图表概览 HTML（ECharts，缺数据不画）
 lib/report.js       结论报告 HTML：12 项排雷检查、五维打分、证据链
 lib/prompts.js      八个阶段的提示词（面板与 docs/PROMPTS.md 同源）
-lab/fin-notes.html  交互式笔记（侧栏里直接打开）
-cordis.patch.yml    插件入口声明
+lab/fin-notes.html  交互式笔记
+lab/life-time.html  独立人生账本页面
 playbooks/          九本阶段手册（按需读取，不常驻上下文）
 locale/             zh / en 展示文本
 icon.svg            插件图标

@@ -1338,17 +1338,8 @@ function registerOrchestrationTools(ctx, dir) {
   })
 }
 
-export function apply(ctx, config = {}) {
+export function registerTools(ctx, config = {}) {
   const dir = dataDir(config)
-
-  registerApi(ctx, {
-    dir,
-    handle,
-    resolveGuidance,
-    playbooksDir: path.join(HERE, 'playbooks'),
-    labDir: path.join(HERE, 'lab'),
-    reportsDir: reportsDir(dir),
-  })
 
   registerOrchestrationTools(ctx, dir)
   registerResearchTools(ctx, dir)
@@ -1471,4 +1462,17 @@ export function apply(ctx, config = {}) {
   } catch {
     // A profile without the system-prompt service still gets both tools.
   }
+}
+
+export function apply(ctx, config = {}) {
+  const dir = dataDir(config)
+  registerApi(ctx, {
+    dir,
+    handle,
+    resolveGuidance,
+    playbooksDir: path.join(HERE, 'playbooks'),
+    labDir: path.join(HERE, 'lab'),
+    reportsDir: reportsDir(dir),
+  })
+  registerTools(ctx, config)
 }
