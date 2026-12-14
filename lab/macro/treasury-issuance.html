@@ -301,17 +301,54 @@
     </section>
 
     <section>
-      <h2>流水对照（毛发行 vs 到期）</h2>
-      <p class="sub">这是展期吞吐量，不是危机本身——Bills 滚动会把两边都放大。</p>
+      <h2>流水对照（按月：新发 / 到期 / 联储）</h2>
+      <p class="sub">毛发行与到期是展期吞吐量——Bills 滚动会把两边都放大。联储为 SOMA 美债持仓月末环比，近似当月净买入（含再投资），不是拍卖中标份额。</p>
       <div class="panel">
         <div class="panel-head">
-          <h3>年度新发 vs 到期（$T）</h3>
+          <h3>每月新发 vs 到期（$T）</h3>
           <div class="legend">
             <span><i class="swatch" style="background:var(--issue)"></i>新发</span>
             <span><i class="swatch" style="background:var(--redeem)"></i>到期</span>
           </div>
         </div>
-        <div class="chart-wrap"><svg class="chart" id="barChart" viewBox="0 0 1000 320"></svg></div>
+        <div class="chart-wrap"><svg class="chart" id="flowLineChart" viewBox="0 0 1000 320"></svg></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h3>美联储净买入（按月，$T）</h3>
+          <div class="legend">
+            <span><i class="swatch" style="background:var(--sky)"></i>SOMA 持仓月环比</span>
+          </div>
+        </div>
+        <div class="chart-wrap"><svg class="chart" id="fedChart" viewBox="0 0 1000 280"></svg></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h3>续债利息净增（按月，年化 $bn）</h3>
+          <div class="legend">
+            <span><i class="swatch" style="background:var(--coral)"></i>历史近似</span>
+            <span><i class="swatch" style="background:var(--gold)"></i>未来（票面 vs 当前利率）</span>
+          </div>
+        </div>
+        <p class="sub" id="refi-sub" style="margin-top:0">到期本金 × (续债权利率 − 原利率)。正值=利息负担上升。</p>
+        <div class="chart-wrap"><svg class="chart" id="refiInterestChart" viewBox="0 0 1000 280"></svg></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>未来 12 个月到期日程（已知存量）</h2>
+      <p class="sub" id="maturity-sub">按 MSPD 在外流通明细的到期日汇总。近月更准；远月会低估尚未发行的 Bills。</p>
+      <div class="panel">
+        <div class="panel-head">
+          <h3>预计到期（$T）</h3>
+          <div class="legend">
+            <span><i class="swatch" style="background:var(--redeem)"></i>合计</span>
+            <span><i class="swatch" style="background:var(--bills)"></i>Bills</span>
+            <span><i class="swatch" style="background:var(--notes)"></i>Notes</span>
+            <span><i class="swatch" style="background:var(--bonds)"></i>Bonds+</span>
+          </div>
+        </div>
+        <div class="chart-wrap"><svg class="chart" id="maturityForecastChart" viewBox="0 0 1000 300"></svg></div>
       </div>
     </section>
 
@@ -438,31 +475,240 @@
       });
     }
 
-    function barPair(svgId, years) {
+    function monthLabel(m) {
+      if (!m) return '';
+      const s = String(m.month || m);
+      return s.length >= 7 ? s.slice(2, 7) : s;
+    }
+
+    function recentMonths(months, n = 36) {
+      return (months || []).slice(-n);
+    }
+
+    function flowLines(svgId, months) {
       const svg = document.getElementById(svgId);
       svg.innerHTML = '';
-      if (!years.length) return;
-      const max = Math.ceil(Math.max(...years.map((d) => Math.max(d.issues, d.redemptions))) / 5) * 5 || 5;
-      const x0 = 48, y0 = 16, w = 920, h = 250;
-      const groupW = w / years.length;
-      const barW = groupW * 0.3;
+      const rows = recentMonths(months, 36);
+      if (!rows.length) {
+        svg.insertAdjacentHTML('beforeend', `<text x="20" y="40" fill="#3a4f5c" font-size="12">暂无月度数据</text>`);
+        return;
+      }
+      const maxRaw = Math.max(...rows.map((d) => Math.max(d.issues || 0, d.redemptions || 0)), 0.1);
+      const max = Math.ceil(maxRaw * 10) / 10;
+      const plotW = Math.max(920, rows.length * 26);
+      const x0 = 48, y0 = 16, w = plotW, h = 250;
+      svg.setAttribute('viewBox', `0 0 ${plotW + 80} 320`);
+      svg.style.minWidth = (plotW + 40) + 'px';
+      const step = w / Math.max(rows.length - 1, 1);
+      const yOf = (v) => y0 + h - (v / max) * h;
       for (let i = 0; i <= 5; i++) {
         const v = (max / 5) * i;
-        const y = y0 + h - (v / max) * h;
+        const y = yOf(v);
         svg.insertAdjacentHTML('beforeend', `
-          <line x1="${x0}" y1="${y}" x2="980" y2="${y}" stroke="rgba(12,26,36,0.08)" />
-          <text x="${x0 - 6}" y="${y + 3}" text-anchor="end" fill="#3a4f5c" font-size="11">${v}</text>
+          <line x1="${x0}" y1="${y}" x2="${x0 + w}" y2="${y}" stroke="rgba(12,26,36,0.08)" />
+          <text x="${x0 - 6}" y="${y + 3}" text-anchor="end" fill="#3a4f5c" font-size="11">${v.toFixed(1)}</text>
         `);
       }
-      years.forEach((d, i) => {
+      const series = [
+        { key: 'issues', color: '#0f6e6a', label: '新发' },
+        { key: 'redemptions', color: '#c45c26', label: '到期' },
+      ];
+      series.forEach((s) => {
+        let d = '';
+        rows.forEach((row, i) => {
+          const x = x0 + step * i;
+          const y = yOf(Number(row[s.key]) || 0);
+          d += (d ? ' L ' : ' M ') + x + ' ' + y;
+        });
+        svg.insertAdjacentHTML('beforeend', `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.4" />`);
+      });
+      rows.forEach((row, i) => {
+        const x = x0 + step * i;
+        const showLab = rows.length <= 24 || i % 3 === 0 || i === rows.length - 1;
+        series.forEach((s) => {
+          const y = yOf(Number(row[s.key]) || 0);
+          svg.insertAdjacentHTML('beforeend', `
+            <circle class="flow-pt" data-m="${row.month}" data-i="${row.issues}" data-r="${row.redemptions}" data-n="${row.net}"
+              cx="${x}" cy="${y}" r="3.5" fill="${s.color}"></circle>
+          `);
+        });
+        if (showLab) {
+          svg.insertAdjacentHTML('beforeend', `
+            <text x="${x}" y="${y0 + h + 22}" text-anchor="middle" fill="#0c1a24" font-size="10" font-weight="600">${monthLabel(row)}</text>
+          `);
+        }
+      });
+      svg.querySelectorAll('circle.flow-pt').forEach((el) => {
+        el.addEventListener('mousemove', (ev) => {
+          showTip(
+            `<b>${el.dataset.m}</b><br>新发 $${fmt(Number(el.dataset.i), 2)}T<br>到期 $${fmt(Number(el.dataset.r), 2)}T<br>净融资 $${fmt(Number(el.dataset.n), 2)}T`,
+            ev,
+          );
+        });
+        el.addEventListener('mouseleave', hideTip);
+      });
+    }
+
+    function fedBars(svgId, months) {
+      const svg = document.getElementById(svgId);
+      svg.innerHTML = '';
+      const rows = recentMonths(months, 36).filter((d) => d.fedNetBuyTn != null || d.fedHoldTn != null);
+      if (!rows.length) {
+        svg.insertAdjacentHTML('beforeend', `<text x="20" y="40" fill="#3a4f5c" font-size="12">暂无联储持仓数据，请手动刷新</text>`);
+        return;
+      }
+      const vals = rows.map((d) => Number(d.fedNetBuyTn) || 0);
+      const maxAbs = Math.max(...vals.map(Math.abs), 0.02);
+      const plotW = Math.max(920, rows.length * 28);
+      const x0 = 52, y0 = 20, w = plotW, h = 200;
+      svg.setAttribute('viewBox', `0 0 ${plotW + 80} 280`);
+      svg.style.minWidth = (plotW + 40) + 'px';
+      const zeroY = y0 + h / 2;
+      const yOf = (v) => zeroY - (v / maxAbs) * (h / 2);
+      svg.insertAdjacentHTML('beforeend', `
+        <line x1="${x0}" y1="${zeroY}" x2="${x0 + w}" y2="${zeroY}" stroke="rgba(12,26,36,0.25)" stroke-width="1.2" />
+        <text x="${x0 - 6}" y="${yOf(maxAbs) + 3}" text-anchor="end" fill="#3a4f5c" font-size="10">+${maxAbs.toFixed(2)}</text>
+        <text x="${x0 - 6}" y="${zeroY + 3}" text-anchor="end" fill="#3a4f5c" font-size="10">0</text>
+        <text x="${x0 - 6}" y="${yOf(-maxAbs) + 3}" text-anchor="end" fill="#3a4f5c" font-size="10">${(-maxAbs).toFixed(2)}</text>
+      `);
+      const groupW = w / rows.length;
+      const barW = Math.max(5, groupW * 0.55);
+      rows.forEach((d, i) => {
+        const v = Number(d.fedNetBuyTn) || 0;
         const cx = x0 + groupW * i + groupW / 2;
-        const ih = (d.issues / max) * h;
-        const rh = (d.redemptions / max) * h;
+        const y1 = yOf(v);
+        const top = Math.min(y1, zeroY);
+        const bh = Math.abs(y1 - zeroY) || 1;
+        const fill = v >= 0 ? '#2a6f97' : '#8a7a68';
+        const showLab = rows.length <= 24 || i % 3 === 0 || i === rows.length - 1;
         svg.insertAdjacentHTML('beforeend', `
-          <rect x="${cx - barW - 2}" y="${y0 + h - ih}" width="${barW}" height="${ih}" fill="#0f6e6a" opacity="0.9"></rect>
-          <rect x="${cx + 2}" y="${y0 + h - rh}" width="${barW}" height="${rh}" fill="#c45c26" opacity="0.9"></rect>
-          <text x="${cx}" y="${y0 + h + 22}" text-anchor="middle" fill="#0c1a24" font-size="11" font-weight="600">${d.year}${d.partial ? '*' : ''}</text>
+          <rect class="fbar" data-m="${d.month}" data-v="${v}" data-h="${d.fedHoldTn}"
+            x="${cx - barW / 2}" y="${top}" width="${barW}" height="${bh}" fill="${fill}" opacity="0.9"></rect>
+          ${showLab ? `<text x="${cx}" y="${y0 + h + 28}" text-anchor="middle" fill="#0c1a24" font-size="10" font-weight="600">${monthLabel(d)}</text>` : ''}
         `);
+      });
+      svg.querySelectorAll('rect.fbar').forEach((el) => {
+        el.addEventListener('mousemove', (ev) => {
+          const v = Number(el.dataset.v);
+          showTip(
+            `<b>${el.dataset.m}</b><br>联储净买入 $${fmt(v, 3)}T<br>SOMA 持仓 $${fmt(Number(el.dataset.h), 2)}T`,
+            ev,
+          );
+        });
+        el.addEventListener('mouseleave', hideTip);
+      });
+    }
+
+    function refiInterestBars(svgId, series) {
+      const svg = document.getElementById(svgId);
+      svg.innerHTML = '';
+      const rows = (series?.months || []).slice(-48);
+      if (!rows.length) {
+        svg.insertAdjacentHTML('beforeend', `<text x="20" y="40" fill="#3a4f5c" font-size="12">暂无续债利息数据，请手动刷新</text>`);
+        return;
+      }
+      const vals = rows.map((d) => Number(d.interestDeltaBn) || 0);
+      const maxAbs = Math.max(...vals.map(Math.abs), 5);
+      const plotW = Math.max(920, rows.length * 22);
+      const x0 = 56, y0 = 20, w = plotW, h = 200;
+      svg.setAttribute('viewBox', `0 0 ${plotW + 80} 280`);
+      svg.style.minWidth = (plotW + 40) + 'px';
+      const zeroY = y0 + h / 2;
+      const yOf = (v) => zeroY - (v / maxAbs) * (h / 2);
+      svg.insertAdjacentHTML('beforeend', `
+        <line x1="${x0}" y1="${zeroY}" x2="${x0 + w}" y2="${zeroY}" stroke="rgba(12,26,36,0.25)" stroke-width="1.2" />
+        <text x="${x0 - 6}" y="${yOf(maxAbs) + 3}" text-anchor="end" fill="#3a4f5c" font-size="10">+${maxAbs.toFixed(0)}</text>
+        <text x="${x0 - 6}" y="${zeroY + 3}" text-anchor="end" fill="#3a4f5c" font-size="10">0</text>
+        <text x="${x0 - 6}" y="${yOf(-maxAbs) + 3}" text-anchor="end" fill="#3a4f5c" font-size="10">${(-maxAbs).toFixed(0)}</text>
+      `);
+      const groupW = w / rows.length;
+      const barW = Math.max(4, groupW * 0.55);
+      rows.forEach((d, i) => {
+        const v = Number(d.interestDeltaBn) || 0;
+        const cx = x0 + groupW * i + groupW / 2;
+        const y1 = yOf(v);
+        const top = Math.min(y1, zeroY);
+        const bh = Math.abs(y1 - zeroY) || 1;
+        const forward = d.scope === 'forward';
+        const fill = forward
+          ? (v >= 0 ? '#c9a227' : '#8a7a68')
+          : (v >= 0 ? '#c45c26' : '#0f6e6a');
+        const showLab = rows.length <= 24 || i % 3 === 0 || i === rows.length - 1;
+        svg.insertAdjacentHTML('beforeend', `
+          <rect class="ribar" data-m="${d.month}" data-v="${v}" data-old="${d.oldRatePct}" data-new="${d.newRatePct}"
+            data-gap="${d.rateGapPct}" data-p="${d.principalBn}" data-scope="${d.scope || ''}"
+            x="${cx - barW / 2}" y="${top}" width="${barW}" height="${bh}" fill="${fill}" opacity="${forward ? 0.95 : 0.85}"></rect>
+          ${showLab ? `<text x="${cx}" y="${y0 + h + 28}" text-anchor="middle" fill="#0c1a24" font-size="10" font-weight="600">${monthLabel(d)}</text>` : ''}
+        `);
+      });
+      svg.querySelectorAll('rect.ribar').forEach((el) => {
+        el.addEventListener('mousemove', (ev) => {
+          const scope = el.dataset.scope === 'forward' ? '未来·票面' : '历史·近似';
+          showTip(
+            `<b>${el.dataset.m}</b>（${scope}）<br>利息净增 $${fmt(Number(el.dataset.v), 1)}bn/年<br>原利率 ${fmt(Number(el.dataset.old), 2)}% → 续债 ${fmt(Number(el.dataset.new), 2)}%（利差 ${fmt(Number(el.dataset.gap), 2)}pct）<br>到期本金约 $${fmt(Number(el.dataset.p), 0)}bn`,
+            ev,
+          );
+        });
+        el.addEventListener('mouseleave', hideTip);
+      });
+    }
+
+    function maturityForecastChart(svgId, forecast) {
+      const svg = document.getElementById(svgId);
+      svg.innerHTML = '';
+      const rows = forecast?.months || [];
+      if (!rows.length) {
+        svg.insertAdjacentHTML('beforeend', `<text x="20" y="40" fill="#3a4f5c" font-size="12">暂无到期预测，请手动刷新</text>`);
+        return;
+      }
+      const maxRaw = Math.max(...rows.map((d) => d.total || 0), 0.1);
+      const max = Math.ceil(maxRaw * 10) / 10;
+      const plotW = Math.max(920, rows.length * 56);
+      const x0 = 48, y0 = 16, w = plotW, h = 220;
+      svg.setAttribute('viewBox', `0 0 ${plotW + 80} 300`);
+      svg.style.minWidth = (plotW + 40) + 'px';
+      const step = w / Math.max(rows.length - 1, 1);
+      const yOf = (v) => y0 + h - (v / max) * h;
+      for (let i = 0; i <= 4; i++) {
+        const v = (max / 4) * i;
+        const y = yOf(v);
+        svg.insertAdjacentHTML('beforeend', `
+          <line x1="${x0}" y1="${y}" x2="${x0 + w}" y2="${y}" stroke="rgba(12,26,36,0.08)" />
+          <text x="${x0 - 6}" y="${y + 3}" text-anchor="end" fill="#3a4f5c" font-size="11">${v.toFixed(1)}</text>
+        `);
+      }
+      const lines = [
+        { key: 'total', color: '#c45c26', width: 2.6 },
+        { key: 'bills', color: '#2a6f97', width: 1.8 },
+        { key: 'notes', color: '#0f6e6a', width: 1.8 },
+      ];
+      lines.forEach((s) => {
+        let d = '';
+        rows.forEach((row, i) => {
+          const x = x0 + step * i;
+          const y = yOf(Number(row[s.key]) || 0);
+          d += (d ? ' L ' : ' M ') + x + ' ' + y;
+        });
+        svg.insertAdjacentHTML('beforeend', `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width}" />`);
+      });
+      rows.forEach((row, i) => {
+        const x = x0 + step * i;
+        const longPlus = (Number(row.bonds) || 0) + (Number(row.tips) || 0) + (Number(row.frn) || 0) + (Number(row.other) || 0);
+        svg.insertAdjacentHTML('beforeend', `
+          <circle class="mat-pt" data-m="${row.month}" data-t="${row.total}" data-b="${row.bills}" data-n="${row.notes}" data-l="${longPlus}"
+            cx="${x}" cy="${yOf(row.total || 0)}" r="4" fill="#c45c26"></circle>
+          <text x="${x}" y="${y0 + h + 22}" text-anchor="middle" fill="#0c1a24" font-size="10" font-weight="600">${monthLabel(row)}</text>
+          <text x="${x}" y="${yOf(row.total || 0) - 10}" text-anchor="middle" fill="#c45c26" font-size="10" font-weight="600">${fmt(row.total, 2)}</text>
+        `);
+      });
+      svg.querySelectorAll('circle.mat-pt').forEach((el) => {
+        el.addEventListener('mousemove', (ev) => {
+          showTip(
+            `<b>${el.dataset.m}</b><br>预计到期 $${fmt(Number(el.dataset.t), 2)}T<br>Bills $${fmt(Number(el.dataset.b), 2)}T · Notes $${fmt(Number(el.dataset.n), 2)}T<br>Bonds+ $${fmt(Number(el.dataset.l), 2)}T`,
+            ev,
+          );
+        });
+        el.addEventListener('mouseleave', hideTip);
       });
     }
 
@@ -658,16 +904,34 @@
       renderGuides(data);
       renderStressCharts(series);
       renderAi(data.aiFinance || {});
-      barPair('barChart', data.years || []);
+      flowLines('flowLineChart', data.months || []);
+      fedBars('fedChart', data.months || []);
+      const refi = data.refinanceInterest;
+      const refiSub = document.getElementById('refi-sub');
+      if (refiSub) {
+        refiSub.textContent = refi?.note
+          || '到期本金 × (续债权利率 − 原利率)。正值=利息负担上升。';
+      }
+      refiInterestBars('refiInterestChart', refi);
+      const mf = data.maturityForecast;
+      const matSub = document.getElementById('maturity-sub');
+      if (matSub) {
+        matSub.textContent = mf?.note
+          || '按 MSPD 在外流通明细的到期日汇总。近月更准；远月会低估尚未发行的 Bills。';
+        if (mf?.snapshotDate) {
+          matSub.textContent += ` 快照 ${mf.snapshotDate}，未来 12 个月合计约 $${fmt(mf.totalTn, 2)}T。`;
+        }
+      }
+      maturityForecastChart('maturityForecastChart', mf);
       const where = data.storage?.dir || '~/.stock-os/macro';
       document.getElementById('footer').textContent =
-        `数据：Treasury Fiscal Data + World Bank GDP + SEC CapEx。目录：${where}` +
+        `数据：Treasury Fiscal Data + NY Fed SOMA + World Bank GDP + SEC CapEx。目录：${where}` +
         (data.refreshedAt ? ` · 刷新 ${new Date(data.refreshedAt).toLocaleString('zh-CN', { hour12: false })}` : '');
     }
 
     async function refresh() {
       refreshBtn.disabled = true;
-      setStatus('正在拉取财政部 / GDP / SEC 并写入 ~/.stock-os/macro …');
+      setStatus('正在拉取财政部 / 联储 SOMA / GDP / SEC 并写入 ~/.stock-os/macro …');
       try {
         const data = await fetchJson(apiCandidates('refresh'), 'POST');
         renderAll(data);
