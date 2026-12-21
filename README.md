@@ -164,6 +164,7 @@ stock_report action=emit symbol=600519.SH
 
 - Codex 通过会话调用账本工具。图表、调研结论和估值工具返回生成的 HTML 本地路径。
 - 旧档案中的 DSH 会话 ID 仅用于留痕。点击「按此继续对话」可在 Codex 中预览当前档案的下一步提示词。
+- 工作台「政策日历」打开全国性会议时间线；「慢慢学」打开价值投资手记。
 - 离线提示词见 `docs/PROMPTS.md`。
 
 ---
@@ -200,6 +201,8 @@ lib/report.js       结论报告 HTML：12 项排雷检查、五维打分、证�
 lib/prompts.js      八个阶段的提示词（面板与 docs/PROMPTS.md 同源）
 lab/fin-notes.html  交互式笔记
 lab/life-time.html  独立人生账本页面
+lab/policy-calendar.html  政策日历：全国性会议时间线（工作台「政策日历」标签打开）
+lab/value-learn.html  慢慢学：价值投资手记（工作台「慢慢学」标签打开）
 playbooks/          九本阶段手册（按需读取，不常驻上下文）
 locale/             zh / en 展示文本
 icon.svg            插件图标
