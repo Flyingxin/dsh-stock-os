@@ -1239,6 +1239,7 @@ function registerResearchTools(ctx, dir) {
       '独立 TTM 估值模块（与买前调研流水线无关）：自动从东方财富拉取日频 PE(TTM)，'
       + '聚合成周线后按自身均值±1σ画出高估/正常/低估带，并标定各估值带对应股价，生成 HTML 图表。'
       + ` 回溯年数 years 可选，默认 ${TTM_YEARS}，范围 ${TTM_YEARS_MIN}–${TTM_YEARS_MAX}。`
+      + ' 每只股票只保留一份 HTML（SYMBOL-ttm.html）。报告页内可改时间范围并手动刷新行情，不要为了换年数或更新行情再写一份新文件。'
       + ' 支持 A 股（.SH/.SZ/.BJ）、港股（.HK）、美股（.US/.NASDAQ 等）。'
       + ' A 股用东财估值日频；港美用日收盘价÷EPS(TTM) 推算。不要求 filings / dataset / verdict。',
     parameters: {
