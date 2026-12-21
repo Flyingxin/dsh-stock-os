@@ -147,7 +147,7 @@ stock_report action=emit symbol=600519.SH
 
 - **工作台**：左侧列表可搜、可删（悬停后点删，再点确认）；右侧顶部是「下一步」英雄区（与 `stock_next` 同源）、「就绪度」五格，以及「按此继续对话」（塞入同一条 `chatPrompt`）。
 - **开始调研**：展开列表底表单 → 填代码 → 新对话附调研提示词；档案由 agent 在调研阶段 `stock_os init` 创建。
-- **提示词 / 流水 / 手册 / 慢慢学**：带当前选中档案上下文（提示词自动替换 `{{symbol}}`；流水默认按标的过滤）。「政策日历」打开全国性会议时间线；「慢慢学」打开价值投资手记。
+- **提示词 / 流水 / 手册 / 慢慢学**：带当前选中档案上下文（提示词自动替换 `{{symbol}}`；流水默认按标的过滤）。「政策日历」打开政策罗盘，看国家方向、领域政策与会议节奏；「慢慢学」打开价值投资手记。
 - 离线提示词见 `docs/PROMPTS.md`。
 
 ---
@@ -178,7 +178,7 @@ lib/charts.js       数据集 → 图表概览 HTML（ECharts，缺数据不画�
 lib/report.js       结论报告 HTML：12 项排雷检查、五维打分、证据链
 lib/prompts.js      八个阶段的提示词（面板与 docs/PROMPTS.md 同源）
 lab/fin-notes.html  交互式笔记（侧栏里直接打开）
-lab/policy-calendar.html  政策日历：全国性会议时间线（侧栏「政策日历」标签打开）
+lab/policy-calendar.html  政策日历：政策罗盘（侧栏「政策日历」标签打开）
 lab/value-learn.html  慢慢学：价值投资手记（侧栏「慢慢学」标签打开）
 cordis.patch.yml    插件入口声明
 playbooks/          九本阶段手册（按需读取，不常驻上下文）
