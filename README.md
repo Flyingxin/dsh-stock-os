@@ -1,6 +1,6 @@
-# dsh-stock-os · 投资决策账本
+# Stock OS · Codex 投资决策账本
 
-给 DeepSeek Harness（DSH）用的一个插件：**把买卖规则写在交易之前，把每一个动作记成一条流水。**
+在 Codex 对话里使用的投资账本插件。**把买卖规则写在交易之前，把每一个动作记成一条流水。**
 
 它不预测涨跌，也不替你下单。它解决的是另一件事——大多数人亏钱不是因为没有观点，而是因为观点随时改：买的时候没有规则，跌的时候临时找理由，赚的时候忘了当初为什么买。这个插件把决策过程变成可以回溯的账本，让"当时怎么想的"有据可查。
 
@@ -10,6 +10,7 @@
 
 | 能力 | 作用 |
 | --- | --- |
+| `stock_workbench` | 打开投资账本界面，同时返回当前 MCP 进程提供的本地浏览器链接 |
 | `stock_status` | **导航（只读）**：阶段、就绪度、硬拦；不传代码则列全部档案摘要 |
 | `stock_next` | **导航（只读）**：唯一主路径——该读哪本手册、建议调用序列、`chatPrompt`（面板与 Agent 共用） |
 | `stock_os` | 读写一只股票的档案：初始化、写结论、立宪法、定回撤预案、记交易、风控告警、追加流水、列档案、删档案、出报告 |
@@ -20,7 +21,7 @@
 | `stock_insiders` | 董事会、高管与大股东行为：`refresh` 拉取增减持与回购，`get` 看时间线，`add` 手工补记。区分回购注销与回购用于激励。工作台默认展示股价对照图、相关程度和结论，行为记录点击后展开 |
 | `stock_charts` | 用数据集直接出图表概览 HTML：收入/利润/现金流/应收/存货/杠杆/ROE/PE/PB/股东回报/季度，只画有数据的图 |
 | `stock_report` | 把调研结论做成结论报告 HTML：报告头 / 结论带 / 五维打分 / 12 项排雷检查 / 图表 / 证据链 / 下一步。缺数据的项写"无法判断"，不猜 |
-| 侧栏「投资账本」 | **工作台**（下一步英雄区 + 就绪度）与资料页（手册 / 提示词 / 流水 / 笔记 / 政策日历 / 慢慢学）；与 Agent 共用 guidance |
+| `stock_ttm` | 独立生成 A/H/美股周频 TTM PE 估值带 HTML |
 
 涉及个股时先 `stock_status` / `stock_next`，再按返回的 `suggestedCalls` 执行写操作。代码支持 A/H 股（`600519.SH` / `00700.HK`）与美股（`AAPL` / `AAPL.US` / `TSLA.NASDAQ`；裸美股代码会归一成 `*.US`）。
 
@@ -47,35 +48,57 @@ idea ──▶ research ──▶ plan ──▶ open ──▶ hold ──▶ c
 
 ## 二、安装
 
-### 方式 A：从 GitHub 装（推荐给其他人用）
+先安装 Node.js 18 或以上版本，并确认 Codex 能在 PATH 中找到 `node`。
 
-在 DSH 的插件市场里选"从 GitHub 安装"，填：
-
-```
-github:Flyingxin/dsh-stock-os
-```
-
-或者让 DSH 里的 agent 直接装（把仓库地址原样给它）：
-
-```
-用 plugin_manager 安装 github:Flyingxin/dsh-stock-os
-```
-
-安装完成后，在插件列表里确认 `dsh-stock-os` 处于启用状态。
-
-### 方式 B：本地目录装（自己改代码时用）
+### Codex CLI
 
 ```powershell
-git clone https://github.com/Flyingxin/dsh-stock-os.git
+codex plugin marketplace add Flyingxin/dsh-stock-os --ref codex
+codex plugin add stock-os@stock-os-marketplace
 ```
 
-然后把**克隆下来的目录**作为安装目标装进 profile。本地改代码前在仓库根目录执行一次 `npm install`（年报 PDF 转 TXT 依赖 `pdfjs-dist`）。装好后改代码不会自动生效，需要在插件列表里关一次再开一次，让 DSH 重新加载。
+从本地开发目录安装时，克隆 `codex` 分支，在仓库根目录执行 `codex plugin marketplace add .`，再执行上面的插件安装命令。
 
-### 装完检查
+### Codex 桌面端
 
-- 工具列表里出现 `stock_status`、`stock_next`、`stock_os`、`stock_playbook`、`stock_filings`、`stock_data`、`stock_notes`、`stock_charts`、`stock_report`；
-- 插件详情页能显示标题与图标（来自 `locale/` 与 `icon.svg`）；
-- 第一次调用 `stock_status`（不传 symbol）或 `stock_os` 加 `action: "list"`，返回"还没有档案"，并告诉你数据目录在哪里。
+克隆并打开 `codex` 分支所在项目，在插件目录选择 **Stock OS** 来源，安装 **投资账本**。添加来源后如未显示，重启桌面端。
+
+```powershell
+git clone --branch codex https://github.com/Flyingxin/dsh-stock-os.git
+```
+
+### 从 0.5.2 更新
+
+通过 Git 安装的用户可刷新插件来源，再安装 0.6.0 版本。
+
+```powershell
+codex plugin marketplace upgrade stock-os-marketplace
+codex plugin add stock-os@stock-os-marketplace
+```
+
+使用本地仓库作为来源时，在 `codex` 分支拉取最新代码，再从插件目录重新安装。重启桌面端，在新会话中使用新版插件。
+
+### 打开工作台
+
+- 在支持 MCP Apps 入口的桌面端，从全局侧栏或对话的内容标签页选择「投资账本」。[入口规范](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#mcp-app-entrypoints)
+- 在对话中输入「打开投资账本工作台」，助手会调用 `stock_workbench`。也可以点击返回的本地链接。MCP 进程退出后链接失效，再次调用可获取新链接。
+- 在项目根目录运行 `npm run workbench`，可以独立使用浏览器版。打开终端输出的地址，按 Ctrl+C 停止服务。服务仅监听本机回环地址，使用随机端口和临时路径。
+
+侧栏按用途分为三组。窄屏下点击左上角的导航按钮即可展开。
+
+| 分组 | 页面 |
+| --- | --- |
+| 投资管理 | 工作台、投资组合、决策流水 |
+| 研究工具 | TTM 估值、政策日历、美元潮汐 |
+| 知识与学习 | 投资手册、提示词库、财报笔记、慢慢学、可支配时间 |
+
+首次使用时，直接在工作台填写调研表单。已有档案时，点击右上角的「开始调研」打开表单。调研、估值和组合分析都可先预览提示词。支持发送消息的面板可把提示词发到对话，浏览器版可复制后粘贴到 Codex。若面板限制本地内嵌网页或下载，可用顶部链接打开浏览器版。
+
+### 验证与 PDF 转换
+
+新建 Codex 会话，输入「用投资账本列出已有档案」，确认 `stock_status` 返回档案列表与数据目录。
+
+PDF 年报转 TXT 需要在实际运行 MCP 的插件安装目录执行一次 `npm ci`。目录通常为 `~/.codex/plugins/cache/stock-os-marketplace/stock-os/0.6.0/` 或同级的 `local/`。插件更新后若依赖被清理，在该目录重新执行。工作台自带 React 和 Chart.js。实时行情、宏观数据刷新及部分报告图表需要联网。
 
 ---
 
@@ -95,6 +118,8 @@ git clone https://github.com/Flyingxin/dsh-stock-os.git
 ```
 
 `journal.jsonl` 是**只追加**的：写错了不删，追加一条 `correction`。删除档案也只是把它移到 `_deleted/`，流水一行不动。这是刻意的——账本的价值在于留痕，不在好看。
+
+Codex 和 DSH 默认读取同一个数据目录，可以读取已有账本。为同一账本记录交易时，安排一个会话写入。单独运行 `node mcp-server.js` 时可用 `STOCK_OS_DATA_DIR` 指定目录。
 
 打开侧栏底部的「数据管理」可查看本地目录。点击「导出数据」会把该目录打成 ZIP 文件。在另一台电脑上点击「导入数据」并选择这个 ZIP 文件，即可追加本机还没有的数据。已有档案保留本机内容，流水、内部人记录和投资组合只合并尚未出现的条目。
 
@@ -143,11 +168,11 @@ stock_report action=emit symbol=600519.SH
 
 再往后：记首笔、记加仓、跑风控、减仓、清仓、复盘。每一步都可以只做一半就停，档案会记住停在哪；不确定时再调一次 `stock_next`。
 
-### 面板怎么用
+### 网页与离线资料
 
-- **工作台**可按代码、名称或阶段搜索档案。选择档案后，可查看投资阶段、下一步和六项就绪度。点击就绪项可打开对应手册。窄屏下点击左上角按钮展开导航。
-- **开始调研**可在空账本中直接填写，已有档案时点击右上角「开始调研」。新对话会附上调研提示词，助手将在调研时通过 `stock_os init` 建档。
-- **提示词库 / 决策流水 / 投资手册 / 慢慢学**：带当前选中档案上下文（提示词自动替换 `{{symbol}}`；流水默认按标的过滤）。「政策日历」打开政策罗盘，看国家方向、领域政策与会议节奏；「慢慢学」打开价值投资手记。
+- Codex 通过会话调用账本工具。图表、调研结论和估值工具返回生成的 HTML 本地路径。
+- 旧档案中的 DSH 会话 ID 仅用于留痕。点击「按此继续对话」可在 Codex 中预览当前档案的下一步提示词。
+- 工作台「政策日历」打开政策罗盘，看国家方向、领域政策与会议节奏；「慢慢学」打开价值投资手记。
 - 离线提示词见 `docs/PROMPTS.md`。
 
 ---
@@ -165,9 +190,14 @@ stock_report action=emit symbol=600519.SH
 ## 六、目录
 
 ```
-index.js            Host：工具 + /stock-os API（零第三方依赖）
-client.js           Client：侧栏入口与主区页面（工作台）
-lib/api.js          面板数据面（含 /api/status、/api/next、/api/data、/api/report…）
+.agents/plugins/   Codex 本地插件目录配置
+plugin.json        Codex 插件清单
+mcp.json           MCP 启动配置
+mcp-server.js      将账本工具注册为本地 MCP 工具
+client.js          面板和浏览器共用的 React 工作台
+workbench/         MCP Apps 通信、本地服务、样式与前端运行库
+skills/stock-os/   Codex 调研与交易记录工作流
+index.js           账本与调研工具
 lib/guidance.js     Agent 与面板共用的阶段路由（status / next）
 lib/dataset.js      近五年数据集的存储与完整性检查（verdict 的准入门槛）
 lib/notes.js        132 节笔记的解析、检索、带水印导出
@@ -177,10 +207,10 @@ lib/backup.js       本地数据目录的 zip 导出与追加导入
 lib/charts.js       数据集 → 图表概览 HTML（ECharts，缺数据不画）
 lib/report.js       结论报告 HTML：12 项排雷检查、五维打分、证据链
 lib/prompts.js      八个阶段的提示词（面板与 docs/PROMPTS.md 同源）
-lab/fin-notes.html  交互式笔记（侧栏里直接打开）
-lab/policy-calendar.html  政策日历：政策罗盘（侧栏「政策日历」标签打开）
-lab/value-learn.html  慢慢学：价值投资手记（侧栏「慢慢学」标签打开）
-cordis.patch.yml    插件入口声明
+lab/fin-notes.html  交互式笔记
+lab/life-time.html  独立人生账本页面
+lab/policy-calendar.html  政策日历：政策罗盘（工作台「政策日历」标签打开）
+lab/value-learn.html  慢慢学：价值投资手记（工作台「慢慢学」标签打开）
 playbooks/          九本阶段手册（按需读取，不常驻上下文）
 locale/             zh / en 展示文本
 icon.svg            插件图标

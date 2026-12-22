@@ -284,7 +284,7 @@ if(remote){saved=true;(d===built?call('/reset',{}):call('/payload',d)).catch(()=
 else try{if(d===built)localStorage.removeItem(storageKey);else localStorage.setItem(storageKey,JSON.stringify(d));saved=true}catch{saved=false}
 show(d)
 }
-const api=location.protocol.startsWith('http')?(location.pathname.includes('/stock-os/')?'/stock-os':'')+'/api/policy':null
+const api=location.protocol.startsWith('http')?location.pathname.replace(/\/[^/]*$/,'')+'/api/policy':null
 let remote=false,remoteFile='~/.stock-os/macro/policy-calendar.json'
 async function call(path,body){
 let res=await fetch(api+path,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})

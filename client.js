@@ -1,22 +1,52 @@
-/**
- * Client half of dsh-stock-os.
- * Sidebar panellist entry + main page: dossiers / meetings / playbooks / journal.
- * Data comes from Host prefix /stock-os/api/* (see lib/api.js).
- */
-window.__ModuleLoader__.load({
-  id: 'dsh-stock-os',
-  factory(require) {
-    const React = require('react')
+// Shared by the Codex MCP App and the local browser workbench.
+function mountLedger({ workbenchFetch, workbenchUrl, showPrompt }) {
+    const dictionaries = {
+          zh: {
+            panel: '投资账本',
+            title: '投资决策账本',
+            subtitle: '交易前定好规则，记录每一次投资决策。',
+            refresh: '刷新',
+            tabDossiers: '工作台',
+            tabPortfolio: '投资组合',
+            tabTtm: 'TTM 估值',
+            tabMeetings: '政策日历',
+            tabMacro: '美元潮汐',
+            tabPlaybooks: '投资手册',
+            tabPrompts: '提示词库',
+            tabJournal: '决策流水',
+            tabNotes: '财报笔记',
+            tabLearn: '慢慢学',
+            tabLifetime: '可支配时间',
+            newDossier: '开始调研',
+          },
+          en: {
+            panel: 'Ledger',
+            title: 'Investment decision ledger',
+            subtitle: 'Set your rules before trading. Record each decision.',
+            refresh: 'Refresh',
+            tabDossiers: 'Workspace',
+            tabPortfolio: 'Portfolio',
+            tabTtm: 'TTM valuation',
+            tabMeetings: 'Policy calendar',
+            tabMacro: 'Dollar tide',
+            tabPlaybooks: 'Playbooks',
+            tabPrompts: 'Prompts',
+            tabJournal: 'Journal',
+            tabNotes: 'Fin. notes',
+            tabLearn: 'Slow learn',
+            tabLifetime: 'Disposable time',
+            newDossier: 'Start research',
+          },
+    }
+    const messages = navigator.language.startsWith('zh') ? dictionaries.zh : dictionaries.en
     const { useState, useEffect, useCallback, useRef, createElement: h, Fragment } = React
 
-    const NS = 'stock-os'
-    const PANEL_ID = 'stock-os'
     const API = '/stock-os'
-    const NOTES_URL = '/stock-os/fin-notes.html'
-    const MACRO_URL = '/stock-os/macro/forecast-charts.html'
-    const LIFE_TIME_URL = '/stock-os/life-time.html'
-    const LEARN_URL = '/stock-os/value-learn.html'
-    const MEETINGS_URL = '/stock-os/policy-calendar.html'
+    const NOTES_URL = workbenchUrl('/stock-os/fin-notes.html')
+    const MACRO_URL = workbenchUrl('/stock-os/macro/forecast-charts.html')
+    const LIFE_TIME_URL = workbenchUrl('/stock-os/life-time.html')
+    const LEARN_URL = workbenchUrl('/stock-os/value-learn.html')
+    const MEETINGS_URL = workbenchUrl('/stock-os/policy-calendar.html')
     const STAGE_ORDER = ['idea', 'research', 'plan', 'open', 'hold', 'closed']
     const STAGE_LABEL = {
       idea: '立项',
@@ -285,7 +315,7 @@ window.__ModuleLoader__.load({
     }
 
     async function api(path, options) {
-      const res = await fetch(API + path, {
+      const res = await workbenchFetch(API + path, {
         credentials: 'same-origin',
         headers: options && options.body
           ? { 'content-type': 'application/json' }
@@ -302,26 +332,6 @@ window.__ModuleLoader__.load({
       if (status === 'watch') return 'warn'
       if (status === 'fail' || status === 'suspect') return 'bad'
       return 'neutral'
-    }
-
-    function LedgerIcon({ size = 18, active }) {
-      return h(
-        'svg',
-        {
-          width: size,
-          height: size,
-          viewBox: '0 0 24 24',
-          fill: 'none',
-          stroke: 'currentColor',
-          strokeWidth: 1.6,
-          strokeLinecap: 'round',
-          strokeLinejoin: 'round',
-          style: { opacity: active ? 1 : 0.72 },
-          'aria-hidden': true,
-        },
-        h('rect', { x: 4, y: 3, width: 16, height: 18, rx: 2 }),
-        h('path', { d: 'M8 8h8M8 12h8M8 16h5' }),
-      )
     }
 
     function Section({ title, children, right }) {
@@ -423,118 +433,9 @@ window.__ModuleLoader__.load({
             }, confirming === r.symbol ? '确认删除' : icon('trash', 15))))))
     }
 
-    /**
-     * Workspace navigation service. `ctx.get` bypasses the inject gate, so this
-     * works even when the plugin was not declared with `uiWorkspace` injected;
-     * the direct property read stays as a fallback for older clients.
-     */
-    function workspaceNav(ctx) {
-      try {
-        if (ctx && typeof ctx.get === 'function') {
-          const service = ctx.get('uiWorkspace')
-          if (service) return service
-        }
-      } catch {
-        // not injected in this build — try the property below
-      }
-      try {
-        if (ctx && ctx.uiWorkspace) return ctx.uiWorkspace
-      } catch {
-        // ignore
-      }
-      return null
-    }
-
-    function ctxService(ctx, name) {
-      try {
-        if (ctx && typeof ctx.get === 'function') {
-          const service = ctx.get(name)
-          if (service) return service
-        }
-      } catch {
-        // not available
-      }
-      try {
-        if (ctx && ctx[name]) return ctx[name]
-      } catch {
-        // ignore
-      }
-      return null
-    }
-
-    /** Current main-view conversation SessionId, if any. */
-    function currentMainSessionId(ctx) {
-      const sessions = ctxService(ctx, 'sessions')
-      if (!sessions || !sessions.list || typeof sessions.list.getSnapshot !== 'function') return null
-      try {
-        const byId = sessions.list.getSnapshot().byId || {}
-        const hit = Object.values(byId).find((s) => ((s && s.retainedBy && s.retainedBy.mainView) || 0) > 0)
-        return (hit && hit.id) || null
-      } catch {
-        return null
-      }
-    }
-
-    /**
-     * Put prompt into the current conversation draft when one exists;
-     * otherwise open a new session. Returns 'current' | 'new' | 'clipboard'.
-     */
-    function sendPromptToChat(ctx, prompt, { forceNew = false } = {}) {
-      const nav = workspaceNav(ctx)
-      const sessions = ctxService(ctx, 'sessions')
-      const conversation = ctxService(ctx, 'conversation')
-      const layout = ctxService(ctx, 'layout')
-      const currentId = forceNew ? null : currentMainSessionId(ctx)
-
-      if (currentId && sessions && conversation && conversation.input
-        && typeof conversation.input.requestDraftInitialization === 'function'
-        && typeof sessions.binding === 'function') {
-        try {
-          const binding = sessions.binding(currentId)
-          if (binding) {
-            const result = conversation.input.requestDraftInitialization(binding, {
-              prompt,
-              whenDraftExists: 'replace',
-            })
-            if (result !== 'blocked') {
-              try {
-                if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(null)
-              } catch {
-                // stay on current panel
-              }
-              try {
-                if (nav && typeof nav.openSession === 'function') nav.openSession(currentId)
-              } catch {
-                // draft already written
-              }
-              return 'current'
-            }
-          }
-        } catch {
-          // fall through to new session
-        }
-      }
-
-      try {
-        if (nav && typeof nav.startSession === 'function') {
-          nav.startSession(undefined, { prompt, whenDraftExists: 'replace' })
-          return 'new'
-        }
-        throw new Error('当前客户端不支持直接新建会话，提示词已复制到剪贴板')
-      } catch (err) {
-        try {
-          if (navigator.clipboard) navigator.clipboard.writeText(prompt)
-        } catch {
-          // ignore
-        }
-        throw err
-      }
-    }
-
-    function StartResearch({ ctx, onStarted }) {
+    function StartResearch() {
       const [symbol, setSymbol] = useState('')
       const [name, setName] = useState('')
-      const [error, setError] = useState('')
 
       function open() {
         const sym = symbol.trim().toUpperCase()
@@ -542,23 +443,7 @@ window.__ModuleLoader__.load({
         const prompt = sym
           ? '调研 ' + who + '。先 stock_os init（若尚无档案），再 stock_next 看下一步；先 stock_filings prepare 凑齐近五年年报 TXT，再从 TXT 写入 stock_data 并用 check 确认，再用 stock_notes / stock_charts，最后按 research 手册写 stock_os verdict。底稿或数据不齐就不要写结论。'
           : '我想开始调研一只股票：先问我代码、公司名、账户资金规模和关注点，然后 stock_status / stock_next，从 stock_filings prepare 收集近五年年报底稿开始。'
-        setError('')
-        try {
-          const nav = workspaceNav(ctx)
-          if (nav && typeof nav.startSession === 'function') {
-            nav.startSession(undefined, { prompt, whenDraftExists: 'replace' })
-            onStarted?.()
-            return
-          }
-          throw new Error('当前客户端不支持直接新建会话，提示词已复制到剪贴板')
-        } catch (err) {
-          setError(err.message || String(err))
-          try {
-            if (navigator.clipboard) navigator.clipboard.writeText(prompt)
-          } catch {
-            // ignore
-          }
-        }
+        showPrompt(prompt)
       }
 
       return h('form', { className: 'research', onSubmit: e => { e.preventDefault(); open() } },
@@ -570,9 +455,8 @@ window.__ModuleLoader__.load({
           style: css.input, placeholder: '输入公司名称',
           value: name, onChange: e => setName(e.target.value),
         })),
-        h('small', null, '新对话会附上调研提示词，助手将在调研时建档。代码留空时会先询问。'),
-        error && h('div', { role: 'alert', style: css.danger }, error),
-        h('button', { type: 'submit', style: css.btnPrimary }, '在新对话里开始调研', icon('arrow', 16)))
+        h('small', null, '发送提示词后由 Codex 建档。代码留空时，助手会先询问。'),
+        h('button', { type: 'submit', style: css.btnPrimary }, '预览调研提示词', icon('arrow', 16)))
     }
 
     function formatTtmWhen(iso) {
@@ -625,7 +509,7 @@ window.__ModuleLoader__.load({
             h('div', { key: 'b', style: { display: 'flex', gap: 8 } }, [
               h('a', {
                 key: 'open',
-                href: url,
+                href: workbenchUrl(url),
                 target: '_blank',
                 rel: 'noopener',
                 style: { ...css.btn, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' },
@@ -640,7 +524,7 @@ window.__ModuleLoader__.load({
           ]),
           h('iframe', {
             key: 'f',
-            src: url,
+            src: workbenchUrl(url),
             title: title || 'TTM 估值报告',
             style: {
               flex: 1,
@@ -653,7 +537,7 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    function TtmValuation({ ctx }) {
+    function TtmValuation() {
       const [symbol, setSymbol] = useState('')
       const [years, setYears] = useState('8')
       const [error, setError] = useState('')
@@ -717,21 +601,7 @@ window.__ModuleLoader__.load({
         }
         const prompt = ttmPrompt(sym, y)
         setError('')
-        try {
-          const nav = workspaceNav(ctx)
-          if (nav && typeof nav.startSession === 'function') {
-            nav.startSession(undefined, { prompt, whenDraftExists: 'replace' })
-            return
-          }
-          throw new Error('当前客户端不支持直接新建会话，提示词已复制到剪贴板')
-        } catch (err) {
-          setError(err.message || String(err))
-          try {
-            if (navigator.clipboard) navigator.clipboard.writeText(prompt)
-          } catch {
-            // ignore
-          }
-        }
+        showPrompt(prompt)
       }
 
       async function generateDirect() {
@@ -846,7 +716,7 @@ window.__ModuleLoader__.load({
               h('span', { key: 'yr', style: css.muted }, '1–10 年，默认 8 年'),
             ]),
             h('div', { key: 'hint', style: css.muted },
-              '可在新对话中继续，或直接生成这只股票的 HTML 报告。'),
+              '可在 Codex 中继续，或直接生成这只股票的 HTML 报告。'),
             error ? h('div', { key: 'err', style: { ...css.muted, ...css.danger } }, error) : null,
             h('div', { key: 'actions', style: { display: 'flex', flexWrap: 'wrap', gap: 8 } }, [
               h('button', {
@@ -854,7 +724,7 @@ window.__ModuleLoader__.load({
                 type: 'button',
                 style: css.btnPrimary,
                 onClick: openChat,
-              }, '在新对话里开始估值'),
+              }, '预览估值提示词'),
               h('button', {
                 key: 'direct',
                 type: 'button',
@@ -1438,15 +1308,13 @@ window.__ModuleLoader__.load({
           + '：先 stock_next，再按返回的手册与建议调用推进。'
       }
 
-      function copyPrompt() {
+      async function copyPrompt() {
         try {
-          if (navigator.clipboard) {
-            navigator.clipboard.writeText(chatPromptText())
-            setCopied(true)
-            setTimeout(() => setCopied(false), 1500)
-          }
+          await navigator.clipboard.writeText(chatPromptText())
+          setCopied(true)
+          setTimeout(() => setCopied(false), 1500)
         } catch {
-          // ignore
+          showPrompt(chatPromptText())
         }
       }
 
@@ -1564,9 +1432,7 @@ window.__ModuleLoader__.load({
                 key: 'continue',
                 type: 'button',
                 style: css.btnPrimary,
-                title: d.sessionId
-                  ? '跳到写下这份档案的会话'
-                  : '新开对话并附上下一步提示词',
+                title: '预览下一步提示词',
                 onClick: () => onContinue && onContinue(d, chatPromptText()),
               }, '按此继续对话'),
             ]),
@@ -1592,7 +1458,7 @@ window.__ModuleLoader__.load({
           report && report.url
             ? h('div', { key: 'rlink', style: { marginTop: 8, fontSize: 12 } }, [
               h('a', {
-                href: report.url,
+                href: workbenchUrl(report.url),
                 target: '_blank',
                 rel: 'noopener',
                 style: { color: 'var(--dsw-alias-brand-primary)' },
@@ -1760,7 +1626,7 @@ window.__ModuleLoader__.load({
               h('div', { key: 'b', style: { display: 'flex', gap: 8 } }, [
                 h('a', {
                   key: 'open',
-                  href: preview,
+                  href: workbenchUrl(preview),
                   target: '_blank',
                   rel: 'noopener',
                   style: { ...css.btn, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' },
@@ -1775,7 +1641,7 @@ window.__ModuleLoader__.load({
             ]),
             h('iframe', {
               key: 'f',
-              src: preview,
+              src: workbenchUrl(preview),
               title: '结论报告',
               style: {
                 flex: 1,
@@ -2821,7 +2687,7 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    function PortfolioView({ ctx }) {
+    function PortfolioView() {
       const todayKey = localDateKey()
       const [taxonomy, setTaxonomy] = useState([])
       const [items, setItems] = useState([])
@@ -2925,14 +2791,7 @@ window.__ModuleLoader__.load({
       function analyzeInChat() {
         const prompt = buildLocalChatPrompt(items, currency, taxonomy)
         setError('')
-        try {
-          const mode = sendPromptToChat(ctx, prompt, { forceNew: false })
-          setStatus(mode === 'current'
-            ? '已写入当前对话草稿，可直接发送'
-            : '已开新对话并填入组合分析提示词')
-        } catch (err) {
-          setError(err.message || String(err))
-        }
+        showPrompt(prompt)
       }
 
       function openExportPopover() {
@@ -2969,7 +2828,7 @@ window.__ModuleLoader__.load({
           const qs = new URLSearchParams()
           qs.set('from', from)
           qs.set('to', to)
-          const res = await fetch(API + '/api/portfolio/export?' + qs.toString(), {
+          const res = await workbenchFetch(API + '/api/portfolio/export?' + qs.toString(), {
             credentials: 'same-origin',
           })
           if (!res.ok) {
@@ -3062,7 +2921,7 @@ window.__ModuleLoader__.load({
           h('div', { key: 'txt', style: { minWidth: 220, flex: '1 1 280px' } }, [
             h('div', { key: 't', style: { fontSize: 14, fontWeight: 650 } }, '手工资产配置'),
             h('div', { key: 's', style: { ...css.muted, marginTop: 4, lineHeight: 1.5 } },
-              '每天保存只留一条历史（当天最后一次）。导出 Excel 可在悬浮日历里选时间范围。「发送到对话分析」有当前对话则接着发，否则开新对话。'),
+              '每天保存只留一条历史（当天最后一次）。导出 Excel 可在悬浮日历里选时间范围。'),
             status ? h('div', { key: 'st', style: { ...css.muted, marginTop: 6 } }, status) : null,
           ]),
           h('div', { key: 'actions', style: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' } }, [
@@ -3090,9 +2949,9 @@ window.__ModuleLoader__.load({
               key: 'chat',
               type: 'button',
               style: css.btn,
-              title: '有当前对话则写入该对话草稿；否则自动开新对话',
+              title: '预览组合分析提示词',
               onClick: analyzeInChat,
-            }, '发送到对话分析'),
+            }, '组合分析提示词'),
             h('div', {
               key: 'exportWrap',
               ref: exportBtnRef,
@@ -3376,17 +3235,15 @@ window.__ModuleLoader__.load({
       }, h('path', { d: icons[id] }))
     }
 
-    function navigationLabels(t) {
-      const groups = [
-        [t('investing'), ['dossiers', 'portfolio', 'journal']],
-        [t('research'), ['ttm', 'meetings', 'macro']],
-        [t('library'), ['playbooks', 'prompts', 'notes', 'learn', 'lifetime']],
-      ]
-      const tabLabel = id => t('tab' + id[0].toUpperCase() + id.slice(1))
-      return { t, groups, tabLabel }
-    }
+    const zh = messages === dictionaries.zh
+    const groups = [
+      [zh ? '投资管理' : 'Investing', ['dossiers', 'portfolio', 'journal']],
+      [zh ? '研究工具' : 'Research', ['ttm', 'meetings', 'macro']],
+      [zh ? '知识与学习' : 'Library', ['playbooks', 'prompts', 'notes', 'learn', 'lifetime']],
+    ]
+    const tabLabel = id => messages['tab' + id[0].toUpperCase() + id.slice(1)]
 
-    function Navigation({ t, groups, tabLabel, tab, onSelect, onClose, onBackup }) {
+    function Navigation({ tab, onSelect, onClose, onBackup }) {
       return h(Fragment, null, [
         h('div', { key: 'brand', className: 'brand' }, [
           h('svg', { key: 'logo', width: 34, height: 34, viewBox: '0 0 36 36', 'aria-hidden': true },
@@ -3405,25 +3262,25 @@ window.__ModuleLoader__.load({
           ]))),
         h('div', { key: 'bottom', className: 'nav-foot' },
           h('button', { title: '数据管理', 'aria-label': '数据管理', onClick: () => { onClose?.(); onBackup() } },
-            icon('database'), h('span', null, t('manage')), icon('right', 15))),
+            icon('database'), h('span', null, zh ? '数据管理' : 'Manage data'), icon('right', 15))),
       ])
     }
 
-    function Dashboard({ ctx, t, tabLabel, rows, stats, onSelect }) {
+    function Dashboard({ rows, stats, onSelect }) {
       const metrics = [
-        [t('allFiles'), rows.length],
-        [t('prior'), stats.byStage?.research || 0],
-        [t('holdings'), stats.holding || 0],
+        [zh ? '全部档案' : 'Dossiers', rows.length],
+        [zh ? '买前调研' : 'Research', stats.byStage?.research || 0],
+        [zh ? '当前持仓' : 'Holdings', stats.holding || 0],
       ]
       return h(Fragment, null, [
         h('section', { key: 'summary', className: 'summary' + (rows.length ? ' compact' : '') },
           h('div', { className: 'landscape', 'aria-hidden': true }),
-          h('div', { className: 'summary-title' }, h('h2', null, t('title')), h('p', null, t('subtitle'))),
+          h('div', { className: 'summary-title' }, h('h2', null, messages.title), h('p', null, messages.subtitle)),
           h('dl', null, metrics.map(([name, n]) => h('div', { key: name }, h('dt', null, name), h('dd', null, n))))),
         !rows.length && h('div', { key: 'first', className: 'first-run' },
           h('section', { style: css.card },
-            h('h2', null, icon('search', 20), t('newDossier')),
-            h(StartResearch, { ctx })),
+            h('h2', null, icon('search', 20), messages.newDossier),
+            h(StartResearch)),
           h('section', { style: css.card, className: 'shortcuts' },
             h('h2', null, '常用工具'),
             ...[['ttm', '查看 A 股、港股和美股的历史估值'], ['playbooks', '从买前调研到清仓复盘'], ['notes', '按章节查阅财报分析要点']].map(([id, desc]) =>
@@ -3434,11 +3291,12 @@ window.__ModuleLoader__.load({
 
     const sheets = { meetings: MEETINGS_URL, macro: MACRO_URL, notes: NOTES_URL, learn: LEARN_URL, lifetime: LIFE_TIME_URL }
 
-    function LedgerPage({ ctx }) {
+    function LedgerPage() {
       const [tab, setTab] = useState('dossiers')
       const [rows, setRows] = useState([])
       const [stats, setStats] = useState({ holding: 0, byStage: {} })
       const [dir, setDir] = useState('')
+      const [revision, setRevision] = useState(0)
       const [selected, setSelected] = useState('')
       const [filter, setFilter] = useState('')
       const [error, setError] = useState('')
@@ -3451,19 +3309,18 @@ window.__ModuleLoader__.load({
       const backup = useRef(null)
       const [backupBusy, setBackupBusy] = useState('')
       const [backupNote, setBackupNote] = useState('')
-      const t = ctx.locale.bind(NS)
-      const labels = navigationLabels(t)
-      const { tabLabel, groups } = labels
+      const t = key => messages[key]
       const selectedRow = rows.find((r) => r.symbol === selected) || null
 
       const refresh = useCallback(async () => {
         try {
           const data = await api('/api/list')
           setRows(data.rows || [])
+          setRevision(value => value + 1)
           setStats(data.stats || { holding: 0, byStage: {} })
           setDir(data.dir || '')
           setError('')
-          if (!selected && data.rows && data.rows[0]) setSelected(data.rows[0].symbol)
+          if (!data.rows?.some(row => row.symbol === selected)) setSelected(data.rows?.[0]?.symbol || '')
         } catch (err) {
           setError(err.message || String(err))
         }
@@ -3478,28 +3335,7 @@ window.__ModuleLoader__.load({
           '打开 ' + symbol + (dossier.name ? '（' + dossier.name + '）' : '')
           + '：先 stock_next，再按返回的手册与建议调用推进。'
         )
-        const nav = workspaceNav(ctx)
-        if (dossier.sessionId && nav && typeof nav.openSession === 'function') {
-          try {
-            nav.openSession(dossier.sessionId)
-            return
-          } catch {
-            // 会话可能已被删除，退回新开一个
-          }
-        }
-        try {
-          if (nav && typeof nav.startSession === 'function') {
-            nav.startSession(undefined, { prompt, whenDraftExists: 'replace' })
-            return
-          }
-        } catch {
-          // fall through
-        }
-        try {
-          if (navigator.clipboard) navigator.clipboard.writeText(prompt)
-        } catch {
-          // ignore
-        }
+        showPrompt(prompt)
       }
 
       async function removeDossier(symbol) {
@@ -3525,7 +3361,7 @@ window.__ModuleLoader__.load({
         setBackupNote('')
         setError('')
         try {
-          const res = await fetch(API + '/api/backup/export', { credentials: 'same-origin' })
+          const res = await workbenchFetch(API + '/api/backup/export')
           if (!res.ok) {
             const data = await res.json().catch(() => ({}))
             throw new Error(data.error || ('HTTP ' + res.status))
@@ -3563,9 +3399,8 @@ window.__ModuleLoader__.load({
           setError('')
           try {
             const buf = await file.arrayBuffer()
-            const res = await fetch(API + '/api/backup/import', {
+            const res = await workbenchFetch(API + '/api/backup/import', {
               method: 'POST',
-              credentials: 'same-origin',
               headers: { 'content-type': 'application/zip' },
               body: buf,
             })
@@ -3587,89 +3422,87 @@ window.__ModuleLoader__.load({
         className: 'icon-button', 'aria-label': '关闭', onClick: () => ref.current.close(),
       }, icon('close'))
 
-      return h('div', { className: 'stock-os-host' }, [
-        h('link', { key: 'style', rel: 'stylesheet', href: '/stock-os/ledger.css' }),
-        h('div', { key: 'layout', className: 'ledger' + (collapsed ? ' collapsed' : '') }, [
-          h('aside', { key: 'sidebar', className: 'sidebar' },
-            h(Navigation, { ...labels, tab, onSelect: setTab, onBackup: openBackup })),
-          h('dialog', { key: 'drawer', ref: drawer, className: 'sidebar drawer', 'aria-label': '主导航',
-            onClick: e => { if (e.target === drawer.current && e.clientX > drawer.current.offsetWidth) drawer.current.close() },
-          }, h(Navigation, { ...labels, tab, onSelect: setTab, onBackup: openBackup, onClose: () => drawer.current.close() })),
-          h('dialog', { key: 'backup', ref: backup, 'aria-label': '数据管理' },
-            h('h2', null, icon('database'), '数据管理', closeButton(backup)),
-            h('p', null, '本地数据目录'),
-            h('code', null, dir || '—'),
-            h('p', null, '导出全部账本数据为 ZIP 文件。导入时仅追加本机没有的数据，保留已有档案。'),
-            h('footer', null,
-              h('button', { style: css.btn, disabled: !!backupBusy, onClick: () => {
-                backup.current.close()
-                pickBackupImport()
-              } }, icon('upload', 16), '导入数据'),
-              h('button', { style: css.btnPrimary, disabled: !!backupBusy, onClick: () => {
-                backup.current.close()
-                exportBackup()
-              } }, icon('download', 16), '导出数据'))),
-          h('dialog', { key: 'research', ref: research, 'aria-label': t('newDossier') },
-            h('h2', null, icon('search'), t('newDossier'), closeButton(research)),
-            h(StartResearch, { ctx, onStarted: () => research.current.close() })),
-          h('header', { key: 'header', className: 'topbar' },
-            h('button', { className: 'icon-button desktop', 'aria-expanded': !collapsed,
-              title: collapsed ? '展开导航' : '收起导航', onClick: () => setCollapsed(!collapsed) }, icon('menu', 20)),
-            h('button', { className: 'icon-button mobile', 'aria-label': '打开导航',
-              onClick: () => drawer.current.showModal() }, icon('menu', 20)),
-            h('span', { className: 'crumb' }, groups.find(([, ids]) => ids.includes(tab))[0], icon('right', 14)),
-            h('h1', null, tabLabel(tab)),
-            selected && h('span', { className: 'current' }, icon('folder', 15), selected),
-            h('button', {
-              className: 'refresh', disabled: refreshing, title: '刷新账本档案', 'aria-label': t('refresh'),
-              onClick: async () => {
-                setRefreshing(true)
-                try { await refresh() } finally { setRefreshing(false) }
-              },
-            }, icon('refresh', 16), h('span', null, t('refresh'))),
-            tab === 'dossiers' && rows.length > 0 && h('button', {
-              style: css.btnPrimary, className: 'new-research', onClick: () => research.current.showModal(),
-            }, icon('add', 16), t('newDossier'))),
-          h('main', { key: tab, className: sheets[tab] ? 'sheet' : 'workspace', 'aria-label': tabLabel(tab) }, [
-            (backupBusy || backupNote) && h('div', { key: 'note', className: 'notice', role: 'status' },
-              backupBusy ? (backupBusy === 'export' ? '导出中…' : '导入中…') : backupNote,
-              !backupBusy && h('button', { className: 'icon-button', 'aria-label': '关闭', onClick: () => setBackupNote('') }, icon('close'))),
-            error && h('div', { key: 'err', style: { ...css.card, ...css.danger, marginBottom: 12 }, role: 'alert' }, error),
-            sheets[tab] && h('iframe', { key: tab, title: tabLabel(tab), src: sheets[tab] }),
-            tab === 'dossiers' && (loaded
-              ? h(Dashboard, { ...labels, ctx, key: 'dashboard', rows, stats, onSelect: setTab })
-              : h('p', { key: 'loading', role: 'status' }, '正在读取档案…')),
-            tab === 'dossiers' && rows.length > 0 ? h('div', { key: 'd', className: 'dossiers split' }, [
-              h(DossierList, {
-                key: 'list', rows, selected, onSelect: setSelected, onDelete: removeDossier,
-                filter, onFilter: setFilter,
-              }),
-              h('div', { key: 'right' }, h(DetailPanel, {
-                symbol: selected,
-                onContinue: continueInChat,
-                onOpenPlaybook: openPlaybook,
-                onOpenPrompts: () => setTab('prompts'),
-              })),
-            ]) : null,
-            tab === 'portfolio' ? h(PortfolioView, { key: 'pf', ctx }) : null,
-            tab === 'ttm' ? h(TtmValuation, { key: 'ttm', ctx }) : null,
-            tab === 'playbooks' ? h(PlaybooksView, {
-              key: 'pb-' + playbookStage,
-              initialStage: playbookStage,
-            }) : null,
-            tab === 'prompts' ? h(PromptsView, {
-              key: 'pr',
+      return h('div', { className: 'ledger' + (collapsed ? ' collapsed' : '') }, [
+        h('aside', { key: 'sidebar', className: 'sidebar' },
+          h(Navigation, { tab, onSelect: setTab, onBackup: openBackup })),
+        h('dialog', { key: 'drawer', ref: drawer, className: 'sidebar drawer', 'aria-label': '主导航',
+          onClick: e => { if (e.target === drawer.current && e.clientX > drawer.current.offsetWidth) drawer.current.close() },
+        }, h(Navigation, { tab, onSelect: setTab, onBackup: openBackup, onClose: () => drawer.current.close() })),
+        h('dialog', { key: 'backup', ref: backup, 'aria-label': '数据管理' },
+          h('h2', null, icon('database'), '数据管理', closeButton(backup)),
+          h('p', null, '本地数据目录'),
+          h('code', null, dir || '—'),
+          h('p', null, '导出全部账本数据为 ZIP 文件。导入时仅追加本机没有的数据，保留已有档案。'),
+          h('footer', null,
+            h('button', { style: css.btn, disabled: !!backupBusy, onClick: () => {
+              backup.current.close()
+              pickBackupImport()
+            } }, icon('upload', 16), '导入数据'),
+            h('button', { style: css.btnPrimary, disabled: !!backupBusy, onClick: () => {
+              backup.current.close()
+              exportBackup()
+            } }, icon('download', 16), '导出数据'))),
+        h('dialog', { key: 'research', ref: research, 'aria-label': t('newDossier') },
+          h('h2', null, icon('search'), t('newDossier'), closeButton(research)),
+          h(StartResearch)),
+        h('header', { key: 'header', className: 'topbar' },
+          h('button', { className: 'icon-button desktop', 'aria-expanded': !collapsed,
+            title: collapsed ? '展开导航' : '收起导航', onClick: () => setCollapsed(!collapsed) }, icon('menu', 20)),
+          h('button', { className: 'icon-button mobile', 'aria-label': '打开导航',
+            onClick: () => drawer.current.showModal() }, icon('menu', 20)),
+          h('span', { className: 'crumb' }, groups.find(([, ids]) => ids.includes(tab))[0], icon('right', 14)),
+          h('h1', null, tabLabel(tab)),
+          selected && h('span', { className: 'current' }, icon('folder', 15), selected),
+          h('button', {
+            className: 'refresh', disabled: refreshing, title: '刷新账本档案', 'aria-label': t('refresh'),
+            onClick: async () => {
+              setRefreshing(true)
+              try { await refresh() } finally { setRefreshing(false) }
+            },
+          }, icon('refresh', 16), h('span', null, t('refresh'))),
+          tab === 'dossiers' && rows.length > 0 && h('button', {
+            style: css.btnPrimary, className: 'new-research', onClick: () => research.current.showModal(),
+          }, icon('add', 16), t('newDossier'))),
+        h('main', { key: tab, className: sheets[tab] ? 'sheet' : 'workspace', 'aria-label': tabLabel(tab) }, [
+          (backupBusy || backupNote) && h('div', { key: 'note', className: 'notice', role: 'status' },
+            backupBusy ? (backupBusy === 'export' ? '导出中…' : '导入中…') : backupNote,
+            !backupBusy && h('button', { className: 'icon-button', 'aria-label': '关闭', onClick: () => setBackupNote('') }, icon('close'))),
+          error && h('div', { key: 'err', style: { ...css.card, ...css.danger, marginBottom: 12 }, role: 'alert' }, error),
+          sheets[tab] && h('iframe', { key: tab, title: tabLabel(tab), src: sheets[tab] }),
+          tab === 'dossiers' && (loaded
+            ? h(Dashboard, { key: 'dashboard', rows, stats, onSelect: setTab })
+            : h('p', { key: 'loading', role: 'status' }, '正在读取档案…')),
+          tab === 'dossiers' && rows.length > 0 ? h('div', { key: 'd', className: 'dossiers split' }, [
+            h(DossierList, {
+              key: 'list', rows, selected, onSelect: setSelected, onDelete: removeDossier,
+              filter, onFilter: setFilter,
+            }),
+            h('div', { key: 'right' }, h(DetailPanel, {
+              key: revision,
               symbol: selected,
-              name: selectedRow && selectedRow.name,
-              qty: selectedRow && selectedRow.qty,
-              avgCost: selectedRow && selectedRow.avgCost,
-              onGoWorkspace: () => setTab('dossiers'),
-            }) : null,
-            tab === 'journal' ? h(JournalView, {
-              key: 'j',
-              focusSymbol: selected || '',
-            }) : null,
-          ]),
+              onContinue: continueInChat,
+              onOpenPlaybook: openPlaybook,
+              onOpenPrompts: () => setTab('prompts'),
+            })),
+          ]) : null,
+          tab === 'portfolio' ? h(PortfolioView, { key: 'pf' }) : null,
+          tab === 'ttm' ? h(TtmValuation, { key: 'ttm' }) : null,
+          tab === 'playbooks' ? h(PlaybooksView, {
+            key: 'pb-' + playbookStage,
+            initialStage: playbookStage,
+          }) : null,
+          tab === 'prompts' ? h(PromptsView, {
+            key: 'pr',
+            symbol: selected,
+            name: selectedRow && selectedRow.name,
+            qty: selectedRow && selectedRow.qty,
+            avgCost: selectedRow && selectedRow.avgCost,
+            onGoWorkspace: () => setTab('dossiers'),
+          }) : null,
+          tab === 'journal' ? h(JournalView, {
+            key: 'j',
+            focusSymbol: selected || '',
+          }) : null,
         ]),
       ])
     }
@@ -3693,15 +3526,13 @@ window.__ModuleLoader__.load({
         return fillPromptTemplate(text, { symbol, name, qty, avgCost })
       }
 
-      function copy(id, text) {
+      async function copy(id, text) {
         try {
-          if (navigator.clipboard) {
-            navigator.clipboard.writeText(filled(text))
-            setCopied(id)
-            setTimeout(() => setCopied(''), 1500)
-          }
+          await navigator.clipboard.writeText(filled(text))
+          setCopied(id)
+          setTimeout(() => setCopied(''), 1500)
         } catch {
-          // ignore
+          showPrompt(filled(text))
         }
       }
 
@@ -3769,86 +3600,5 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    if (typeof window !== 'undefined' && typeof window.__STOCK_OS_TEST__ === 'function') {
-      window.__STOCK_OS_TEST__({ LedgerPage, DetailPanel, DossierList, StartResearch, TtmValuation, PromptsView, PortfolioView })
-    }
-
-    return {
-      inject: ['slots', 'locale'],
-
-      apply(ctx) {
-        ctx.effect(() => ctx.locale.register(NS, {
-          zh: {
-            panel: '投资账本',
-            investing: '投资管理',
-            research: '研究工具',
-            library: '知识与学习',
-            manage: '数据管理',
-            allFiles: '全部档案',
-            prior: '买前调研',
-            holdings: '当前持仓',
-            title: '投资决策账本',
-            subtitle: '交易前定好规则，记录每一次投资决策。',
-            refresh: '刷新',
-            tabDossiers: '工作台',
-            tabPortfolio: '投资组合',
-            tabTtm: 'TTM 估值',
-            tabMeetings: '政策日历',
-            tabMacro: '美元潮汐',
-            tabPlaybooks: '投资手册',
-            tabPrompts: '提示词库',
-            tabJournal: '决策流水',
-            tabNotes: '财报笔记',
-            tabLearn: '慢慢学',
-            tabLifetime: '可支配时间',
-            newDossier: '开始调研',
-          },
-          en: {
-            panel: 'Ledger',
-            investing: 'Investing',
-            research: 'Research',
-            library: 'Library',
-            manage: 'Manage data',
-            allFiles: 'Dossiers',
-            prior: 'Research',
-            holdings: 'Holdings',
-            title: 'Investment decision ledger',
-            subtitle: 'Set your rules before trading. Record each decision.',
-            refresh: 'Refresh',
-            tabDossiers: 'Workspace',
-            tabPortfolio: 'Portfolio',
-            tabTtm: 'TTM valuation',
-            tabMeetings: 'Policy calendar',
-            tabMacro: 'Dollar tide',
-            tabPlaybooks: 'Playbooks',
-            tabPrompts: 'Prompts',
-            tabJournal: 'Journal',
-            tabNotes: 'Fin. notes',
-            tabLearn: 'Slow learn',
-            tabLifetime: 'Disposable time',
-            newDossier: 'Start research',
-          },
-        }), 'stock-os: dictionaries')
-
-        const t = ctx.locale.bind(NS)
-
-        ctx.slots.inject('sidebar.panellist', () =>
-          ctx.slots.register({
-            name: 'sidebar.panellist',
-            id: PANEL_ID,
-            order: 24,
-            locale: NS,
-            label: () => t('panel'),
-          }, LedgerIcon),
-        )
-
-        ctx.slots.inject('main', () =>
-          ctx.slots.register(
-            { name: 'main', key: PANEL_ID, locale: NS },
-            () => h(LedgerPage, { ctx }),
-          ),
-        )
-      },
-    }
-  },
-})
+    ReactDOM.createRoot(document.getElementById('root')).render(h(LedgerPage))
+}

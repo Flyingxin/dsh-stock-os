@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "stock-os",
+  "version": "0.6.0",
+  "description": "Investment decision ledger with research playbooks, trade records, and HTML reports.",
+  "author": {
+    "name": "Flyingxin"
+  },
+  "repository": "https://github.com/Flyingxin/dsh-stock-os",
+  "license": "MIT",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "投资账本",
+        "shortDescription": "管理个股调研、交易规则与决策流水",
+        "category": "Productivity"
+      }
+    }
+  }
+}
