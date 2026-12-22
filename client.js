@@ -1,5 +1,5 @@
 // Shared by the Codex MCP App and the local browser workbench.
-function mountLedger({ workbenchFetch, workbenchUrl, showPrompt }) {
+function mountLedger({ workbenchFetch, workbenchUrl, showPrompt, PanelSheet }) {
     const dictionaries = {
           zh: {
             panel: '投资账本',
@@ -3468,7 +3468,9 @@ function mountLedger({ workbenchFetch, workbenchUrl, showPrompt }) {
             backupBusy ? (backupBusy === 'export' ? '导出中…' : '导入中…') : backupNote,
             !backupBusy && h('button', { className: 'icon-button', 'aria-label': '关闭', onClick: () => setBackupNote('') }, icon('close'))),
           error && h('div', { key: 'err', style: { ...css.card, ...css.danger, marginBottom: 12 }, role: 'alert' }, error),
-          sheets[tab] && h('iframe', { key: tab, title: tabLabel(tab), src: sheets[tab] }),
+          sheets[tab] && (PanelSheet
+            ? h(PanelSheet, { key: tab, tab, title: tabLabel(tab) })
+            : h('iframe', { key: tab, title: tabLabel(tab), src: sheets[tab] })),
           tab === 'dossiers' && (loaded
             ? h(Dashboard, { key: 'dashboard', rows, stats, onSelect: setTab })
             : h('p', { key: 'loading', role: 'status' }, '正在读取档案…')),

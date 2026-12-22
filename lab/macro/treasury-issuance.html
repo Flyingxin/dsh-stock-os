@@ -401,6 +401,7 @@
     }
 
     function apiCandidates(kind) {
+      if (window.stockSheet) return ['/' + kind];
       const list = [];
       if (location.pathname.includes('/stock-os/')) list.push('/stock-os/api/macro/treasury/' + kind);
       if (location.protocol.startsWith('http')) {
@@ -416,7 +417,9 @@
       let lastErr = null;
       for (const url of urls) {
         try {
-          const res = await fetch(url, { method: method || 'GET', cache: 'no-store' });
+          const res = window.stockSheet
+            ? await window.stockSheet.request(url)
+            : await fetch(url, { method: method || 'GET', cache: 'no-store' });
           const text = await res.text();
           let json;
           try { json = JSON.parse(text); } catch { throw new Error(text.slice(0, 180) || res.statusText); }
@@ -955,6 +958,7 @@
     }
 
     document.getElementById('btn-back').addEventListener('click', () => {
+      if (window.stockSheet) return window.stockSheet.call('macro');
       location.href = location.pathname.includes('/stock-os/')
         ? '/stock-os/macro/forecast-charts.html'
         : new URL('forecast-charts.html', location.href).href;

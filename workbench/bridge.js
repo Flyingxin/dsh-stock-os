@@ -61,7 +61,11 @@ function startWorkbench(base, embedded) {
     return new Response(body, { status, headers: { 'Content-Type': type } })
   }
 
-  const mount = () => mountLedger({ workbenchFetch, workbenchUrl, showPrompt })
+  const mount = () => mountLedger({
+    workbenchFetch, workbenchUrl, showPrompt,
+    PanelSheet: embedded && typeof createPanelSheet === 'function'
+      ? createPanelSheet(workbenchFetch, () => link.click()) : null,
+  })
   if (!embedded) return mount()
 
   window.addEventListener('message', event => {

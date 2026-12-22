@@ -654,7 +654,7 @@ section:focus{outline:0}
 </dialog>
 <div id="toast" role="status"></div>
 <script>'use strict';
-(()=>{
+(async ()=>{
 const $=id=>document.getElementById(id), all=(s,base=document)=>Array.from(base.querySelectorAll(s)),txt=(k,v)=>$(k).textContent=v;
 function make(tag,content,cls){
  const el=document.createElement(tag);
@@ -672,10 +672,10 @@ const key='value-learn-shop-v2',format=n=>String(n).padStart(2,'0');
 const state={notes:{},proofs:{},values:{},done:{},months:{},answers:{},firm:0,position:0,large:false,initial:-1,review:[]};
 let localOK=true;
 try{
- const raw=JSON.parse(localStorage.getItem(key)||'null');
+ const raw=JSON.parse((window.stockSheet ? await window.stockSheet.call('load') : localStorage.getItem(key))||'null');
  if(raw){
    for(const k of Object.keys(state)) if(raw[k]!=null&&typeof state[k]===typeof raw[k])state[k]=raw[k];
- } else {
+ } else if(!window.stockSheet){
    const old=JSON.parse(localStorage.getItem('value-learn-v1')||'null');
    if(old){
     for(const id of ids){
@@ -686,8 +686,12 @@ try{
    }
  }
 }catch(e){}
-const save=()=>{
- try{localStorage.setItem(key,JSON.stringify(state));localOK=true}
+const save=async ()=>{
+ try{
+   const text=JSON.stringify(state);
+   if(window.stockSheet)localOK=await window.stockSheet.call('save',text);
+   else {localStorage.setItem(key,text);localOK=true}
+ }
  catch(e){localOK=false}
  if(!localOK)all('.local').forEach(node=>node.textContent='当前浏览器无法保存，离开前请导出手记。')
 };

@@ -108,6 +108,8 @@ small { color: var(--sub); font-size: 12px }
 .workspace { overflow: auto; padding: var(--gutter) max(var(--gutter), (100% - 1420px)/2) 40px; container-type: inline-size; overflow-wrap: anywhere }
 .sheet { display: flex; flex-direction: column; min-height: 0 }
 .sheet > iframe { border: 0; width: 100%; flex: 1; min-height: 0 }
+.sheet-status { margin: auto; padding: 24px; text-align: center; color: var(--sub) }
+.sheet-status button { padding: 8px 14px; color: var(--accent); border: 1px solid var(--line); border-radius: 8px; margin: 4px }
 .notice { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; background: var(--soft); margin-bottom: 14px }
 .summary {
   --sky: light-dark(#e6f5ef, #193934);

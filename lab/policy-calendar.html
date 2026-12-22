@@ -287,13 +287,15 @@ show(d)
 const api=location.protocol.startsWith('http')?location.pathname.replace(/\/[^/]*$/,'')+'/api/policy':null
 let remote=false,remoteFile='~/.stock-os/macro/policy-calendar.json'
 async function call(path,body){
-let res=await fetch(api+path,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
+let res=window.stockSheet
+  ? await window.stockSheet.request(path,JSON.stringify(body))
+  : await fetch(api+path,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
 let j=await res.json().catch(()=>({}))
 if(!res.ok)throw Object.assign(Error(j.error||'HTTP '+res.status),{body:j})
 return j
 }
 async function connect(){
-if(!api)return
+if(!api&&!window.stockSheet)return
 let p=null
 try{p=await call('/payload')}catch(e){if(e.body?.error!=='policy payload missing')return}
 remote=true
@@ -351,7 +353,7 @@ finally{busy=false;button()}
 }
 async function refresh(){
 if(busy)return
-if(remote)return refreshRemote()
+if(remote||window.stockSheet)return refreshRemote()
 busy=true;button();$('drawer').close();window.scrollTo(0,0)
 let i=0,done=0,sources=[],blocks=[]
 attempts=[]
