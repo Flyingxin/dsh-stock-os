@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "stock-os",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Investment decision ledger with research playbooks, trade records, and HTML reports.",
   "author": {
     "name": "Flyingxin"

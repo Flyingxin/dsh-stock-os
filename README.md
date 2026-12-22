@@ -67,16 +67,18 @@ codex plugin add stock-os@stock-os-marketplace
 git clone --branch codex https://github.com/Flyingxin/dsh-stock-os.git
 ```
 
-### 从 0.5.2 更新
+### 更新插件
 
-通过 Git 安装的用户可刷新插件来源，再安装 0.6.0 版本。
+通过 Git 安装的用户需要刷新插件来源，再安装新版本。仅拉取仓库代码不会更新 Codex 已安装的副本。
 
 ```powershell
 codex plugin marketplace upgrade stock-os-marketplace
 codex plugin add stock-os@stock-os-marketplace
 ```
 
-使用本地仓库作为来源时，在 `codex` 分支拉取最新代码，再从插件目录重新安装。重启桌面端，在新会话中使用新版插件。
+使用本地仓库作为来源时，在 `codex` 分支拉取最新代码，再从插件目录重新安装。
+
+更新后完全退出并重新打开 Codex，在新会话中打开投资账本。确认顶部链接显示 `v0.6.1` 或更高版本。旧面板可能仍在使用原来的插件进程，打开政策日历等页面时会提示“该内容被屏蔽了”。
 
 ### 打开工作台
 
@@ -100,7 +102,7 @@ Codex 面板通过 MCP 按需读取政策日历、美元潮汐、财报笔记、
 
 新建 Codex 会话，输入「用投资账本列出已有档案」，确认 `stock_status` 返回档案列表与数据目录。
 
-PDF 年报转 TXT 需要在实际运行 MCP 的插件安装目录执行一次 `npm ci`。目录通常为 `~/.codex/plugins/cache/stock-os-marketplace/stock-os/0.6.0/` 或同级的 `local/`。插件更新后若依赖被清理，在该目录重新执行。工作台自带 React 和 Chart.js。实时行情、宏观数据刷新及部分报告图表需要联网。
+PDF 年报转 TXT 需要在实际运行 MCP 的插件安装目录执行一次 `npm ci`。目录通常为 `~/.codex/plugins/cache/stock-os-marketplace/stock-os/<版本号>/` 或同级的 `local/`。插件更新后若依赖被清理，在该目录重新执行。工作台自带 React 和 Chart.js。实时行情、宏观数据刷新及部分报告图表需要联网。
 
 ---
 

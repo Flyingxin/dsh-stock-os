@@ -6,6 +6,7 @@ import { Readable } from 'node:stream'
 import { registerWorkbench } from '../index.js'
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
+export const { name, version } = JSON.parse(read('../plugin.json'))
 const sheets = new Map([
   ['/stock-os/life-time.html', '../lab/life-time.html'],
   ['/stock-os/macro/forecast-charts.html', '../lab/macro/forecast-charts.html'],
@@ -54,7 +55,7 @@ function renderApp(base, embedded) {
     <textarea aria-label="提示词" rows="8"></textarea><p role="status"></p>
     <footer><button>关闭</button><button type="button" id="copy">复制提示词</button>
     <button type="button" id="send" hidden>发送到对话</button></footer></form></dialog>
-    ${scripts.join('\n')}<script>startWorkbench(${JSON.stringify(base)}, ${embedded})</script></body></html>`
+    ${scripts.join('\n')}<script>startWorkbench(${JSON.stringify(base)}, ${embedded}, ${JSON.stringify({ name, version })})</script></body></html>`
 }
 
 // Use the same routes in an embedded panel without requiring a loopback fetch.

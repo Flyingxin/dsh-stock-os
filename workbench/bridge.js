@@ -1,4 +1,4 @@
-function startWorkbench(base, embedded) {
+function startWorkbench(base, embedded, appInfo) {
   const pending = new Map()
   let nextId = 1
   const dialog = document.getElementById('prompt')
@@ -81,13 +81,13 @@ function startWorkbench(base, embedded) {
   })
   const link = document.createElement('a')
   link.href = base + '/'
-  link.textContent = '在浏览器中打开投资账本 ↗'
+  link.textContent = '在浏览器中打开投资账本 v' + appInfo.version + ' ↗'
   link.target = '_blank'
   link.rel = 'noopener noreferrer'
   document.body.prepend(link)
   document.body.classList.add('embedded')
   request('ui/initialize', {
-    appInfo: { name: 'stock-os', version: '0.6.0' },
+    appInfo,
     protocolVersion: '2026-01-26',
     appCapabilities: {},
   }).then(host => {

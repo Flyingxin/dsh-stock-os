@@ -2,13 +2,12 @@ import { createInterface } from 'node:readline'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { registerTools } from './index.js'
-import { callWorkbenchApi, createWorkbenchHandler, startWorkbenchServer } from './workbench/server.js'
+import { callWorkbenchApi, createWorkbenchHandler, startWorkbenchServer, name, version } from './workbench/server.js'
 
 // Stdio MCP reserves stdout for JSON-RPC, including while PDF.js runs.
 console.log = console.error
 console.info = console.error
 
-const { name, version } = JSON.parse(readFileSync(new URL('./plugin.json', import.meta.url), 'utf8'))
 const protocolVersions = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 const tools = new Map()
 registerTools({
@@ -24,7 +23,7 @@ registerTools({
 }, { dataDir: process.env.STOCK_OS_DATA_DIR })
 
 const resource = {
-  uri: 'ui://stock-os/workbench.html',
+  uri: `ui://stock-os/${version}/workbench.html`,
   name: '投资账本',
   mimeType: 'text/html;profile=mcp-app',
 }
