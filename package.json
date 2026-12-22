@@ -1,7 +1,7 @@
 {
-  "name": "codex-stock-os",
+  "name": "dsh-stock-os",
   "version": "0.6.0",
-  "description": "Stock OS investment decision ledger for Codex.",
+  "description": "Investment decision ledger for DeepSeek Harness: written rules before trades, one record per action, with a sidebar workbench.",
   "type": "module",
   "main": "index.js",
   "icon": "./icon.svg",
@@ -11,13 +11,15 @@
     "type": "git",
     "url": "git+https://github.com/Flyingxin/dsh-stock-os.git"
   },
-  "homepage": "https://github.com/Flyingxin/dsh-stock-os/tree/codex#readme",
+  "homepage": "https://github.com/Flyingxin/dsh-stock-os#readme",
   "bugs": {
     "url": "https://github.com/Flyingxin/dsh-stock-os/issues"
   },
   "keywords": [
-    "codex",
-    "mcp",
+    "dsh",
+    "dsh-bundle",
+    "dsh-plugin",
+    "deepseek-harness",
     "investment",
     "stock",
     "checklist"
@@ -25,32 +27,42 @@
   "exports": {
     ".": "./index.js",
     "./index.js": "./index.js",
+    "./client": "./client.js",
     "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
-    "plugin.json",
-    "mcp.json",
-    "mcp-server.js",
-    "skills",
+    "client.js",
     "lib",
     "lab",
+    "cordis.patch.yml",
     "playbooks",
+    "locale",
     "docs",
     "icon.svg",
     "README.md",
-    "LICENSE",
-    "client.js",
-    "workbench"
+    "LICENSE"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=18",
+    "dsh": ">=0.2.1-rc.2 <0.3.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
   },
   "dependencies": {
     "pdfjs-dist": "^4.8.69"
-  },
-  "scripts": {
-    "workbench": "node workbench/start.js"
   }
 }
