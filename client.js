@@ -51,85 +51,24 @@ window.__ModuleLoader__.load({
 
     // Use only semantic --dsw-alias-* tokens so light/dark/system themes apply.
     const css = {
-      page: {
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        minHeight: 0,
-        background: 'var(--dsw-alias-bg-base)',
-        color: 'var(--dsw-alias-label-primary)',
-        colorScheme: 'light dark',
-        fontFamily: 'ui-sans-serif, system-ui, sans-serif',
-      },
-      header: {
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 12,
-        padding: '18px 22px 12px',
-        borderBottom: '0.5px solid var(--dsw-alias-border-l1)',
-      },
-      title: { margin: 0, fontSize: 17, fontWeight: 650, letterSpacing: '0.01em' },
-      sub: { margin: '4px 0 0', fontSize: 12, color: 'var(--dsw-alias-label-secondary)' },
-      tabs: {
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: 2,
-        padding: '0 22px',
-        borderBottom: '0.5px solid var(--dsw-alias-border-l1)',
-      },
-      tab: (active) => ({
-        appearance: 'none',
-        border: 'none',
-        borderBottom: active
-          ? '2px solid var(--dsw-alias-brand-primary)'
-          : '2px solid transparent',
-        background: 'transparent',
-        color: active
-          ? 'var(--dsw-alias-label-primary)'
-          : 'var(--dsw-alias-label-secondary)',
-        borderRadius: 0,
-        padding: '10px 14px 8px',
-        fontSize: 13,
-        fontWeight: active ? 600 : 500,
-        cursor: 'pointer',
-      }),
-      body: {
-        flex: 1,
-        minHeight: 0,
-        overflow: 'auto',
-        padding: '16px 22px 28px',
-      },
-      grid: {
-        display: 'grid',
-        gridTemplateColumns: 'minmax(220px, 300px) minmax(0, 1fr)',
-        gap: 16,
-        alignItems: 'start',
-      },
       card: {
         border: '0.5px solid var(--dsw-alias-border-l1)',
-        borderRadius: 10,
+        borderRadius: 14,
         background: 'var(--dsw-alias-bg-layer-1)',
-        padding: 14,
+        boxShadow: 'var(--shadow)',
+        padding: 'var(--inset)',
         color: 'var(--dsw-alias-label-primary)',
       },
       cardActive: {
         borderColor: 'var(--dsw-alias-border-l2)',
         background: 'var(--dsw-alias-interactive-bg-active)',
       },
-      hero: {
-        border: '0.5px solid var(--dsw-alias-border-l2)',
-        borderRadius: 12,
-        background: 'var(--dsw-alias-bg-layer-1)',
-        padding: '16px 18px',
-        marginBottom: 14,
-      },
       muted: { color: 'var(--dsw-alias-label-secondary)', fontSize: 12 },
       bodyText: { fontSize: 13, lineHeight: 1.55, color: 'var(--dsw-alias-label-primary)' },
       btn: {
         appearance: 'none',
         border: '0.5px solid var(--dsw-alias-border-l1)',
-        background: 'var(--dsw-alias-bg-layer-2)',
+        background: 'var(--dsw-alias-bg-layer-1)',
         color: 'var(--dsw-alias-label-primary)',
         borderRadius: 8,
         padding: '7px 12px',
@@ -161,7 +100,7 @@ window.__ModuleLoader__.load({
         width: '100%',
         boxSizing: 'border-box',
         border: '0.5px solid var(--dsw-alias-border-l1)',
-        background: 'var(--dsw-alias-bg-base)',
+        background: 'var(--dsw-alias-bg-layer-1)',
         color: 'var(--dsw-alias-label-primary)',
         borderRadius: 8,
         padding: '8px 10px',
@@ -191,48 +130,6 @@ window.__ModuleLoader__.load({
         wordBreak: 'break-word',
         color: 'var(--dsw-alias-label-primary)',
       },
-      stageRow: {
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: 4,
-        marginTop: 10,
-      },
-      stageDot: (on, current) => ({
-        fontSize: 11,
-        padding: '4px 9px',
-        borderRadius: 6,
-        border: '0.5px solid ' + (current
-          ? 'var(--dsw-alias-border-l2)'
-          : 'transparent'),
-        background: current
-          ? 'var(--dsw-alias-interactive-bg-active)'
-          : on
-            ? 'var(--dsw-alias-bg-layer-2)'
-            : 'transparent',
-        color: 'var(--dsw-alias-label-primary)',
-        opacity: current ? 1 : on ? 0.72 : 0.38,
-        fontWeight: current ? 650 : 500,
-      }),
-      readyGrid: {
-        display: 'grid',
-        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-        gap: 6,
-        marginTop: 12,
-      },
-      readyCell: (ok, warn) => ({
-        border: '0.5px solid var(--dsw-alias-border-l1)',
-        borderRadius: 8,
-        padding: '8px 6px',
-        textAlign: 'center',
-        background: ok
-          ? 'color-mix(in srgb, var(--dsw-alias-state-success-primary) 10%, transparent)'
-          : warn
-            ? 'color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, transparent)'
-            : 'var(--dsw-alias-bg-layer-2)',
-        fontSize: 11,
-        lineHeight: 1.35,
-      }),
       danger: { color: 'var(--dsw-alias-state-error-primary)' },
       success: { color: 'var(--dsw-alias-state-success-primary)' },
       warn: { color: 'var(--dsw-alias-state-warn-primary)' },
@@ -439,7 +336,7 @@ window.__ModuleLoader__.load({
             gap: 8,
           },
         }, [
-          h('div', { key: 't', style: { fontSize: 13, fontWeight: 600 } }, title),
+          h('strong', { key: 't', className: 'section-title' }, title),
           right || null,
         ]),
         children,
@@ -448,13 +345,10 @@ window.__ModuleLoader__.load({
 
     function StagePipeline({ stage }) {
       const idx = STAGE_ORDER.indexOf(stage)
-      return h('div', { style: css.stageRow },
-        STAGE_ORDER.map((s, i) => h('span', {
-          key: s,
-          style: css.stageDot(i <= idx, s === stage),
-          title: s,
-        }, STAGE_LABEL[s] || s)),
-      )
+      return h('ol', { className: 'stages', 'aria-label': '投资阶段' },
+        STAGE_ORDER.map((s, i) => h('li', {
+          key: s, className: i < idx ? 'done' : '', 'aria-current': i === idx ? 'step' : undefined,
+        }, h('i', null, i < idx ? icon('check', 13) : i + 1), STAGE_LABEL[s])))
     }
 
     function ReadinessRow({ readiness, onJump }) {
@@ -471,109 +365,62 @@ window.__ModuleLoader__.load({
           warn: readiness.reviewOverdue,
         },
       ]
-      return h('div', { style: css.readyGrid }, cells.map((c) => h('button', {
-        key: c.key,
-        type: 'button',
-        style: {
-          ...css.readyCell(c.ok, c.warn),
-          cursor: onJump ? 'pointer' : 'default',
-          color: 'inherit',
-        },
-        onClick: () => onJump && onJump(c.key),
-        title: READY_LABEL[c.key],
-      }, [
-        h('div', { key: 'm', style: { fontWeight: 650, marginBottom: 2 } },
-          c.warn ? '!' : (c.ok ? '✓' : '·')),
-        h('div', { key: 'l', style: css.muted }, READY_LABEL[c.key]),
-      ])))
+      return h('div', { className: 'readiness' }, cells.map(c => {
+        const status = c.warn ? '已逾期' : c.ok ? '已就绪' : '待完成'
+        return h('button', {
+          key: c.key, className: c.warn ? 'overdue' : c.ok ? 'ready' : '',
+          onClick: () => onJump?.(c.key), title: READY_LABEL[c.key] + ' · ' + status + ' · 查看手册',
+        }, h('i', { 'aria-label': status }, c.warn ? '!' : c.ok ? icon('check', 13) : null), READY_LABEL[c.key])
+      }))
     }
 
     function DossierList({ rows, selected, onSelect, onDelete, filter, onFilter }) {
       const q = (filter || '').trim().toUpperCase()
       const [confirming, setConfirming] = useState('')
-      const [hover, setHover] = useState('')
+      const activeFile = useRef(null)
+      useEffect(() => {
+        activeFile.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      }, [selected, q])
       const filtered = !q ? rows : rows.filter((r) =>
         String(r.symbol || '').includes(q)
         || String(r.name || '').toUpperCase().includes(q)
         || String(STAGE_LABEL[r.stage] || r.stage || '').toUpperCase().includes(q)
         || String(r.stage || '').toUpperCase().includes(q))
 
-      return h('div', null, [
-        h('input', {
-          key: 'search',
-          style: { ...css.input, marginBottom: 10 },
-          placeholder: '搜索代码 / 名称 / 阶段',
-          value: filter,
-          onChange: (e) => onFilter(e.target.value),
-        }),
-        filtered.length === 0
-          ? h('div', { key: 'empty', style: css.empty },
-            '还没有档案。在下方开始调研，agent 会从年报底稿（filings）写起。')
-          : filtered.map((r) => h('div', {
-            key: r.symbol,
-            role: 'button',
-            tabIndex: 0,
-            onClick: () => onSelect(r.symbol),
-            onMouseEnter: () => setHover(r.symbol),
-            onMouseLeave: () => setHover(''),
-            onKeyDown: (e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
+      return h('section', { className: 'files', style: css.card },
+        h('h2', null, icon('folder'), '股票档案', h('small', null, filtered.length)),
+        h('label', { className: 'search' }, icon('search', 16), h('input', {
+          type: 'search', style: css.input, placeholder: '搜索代码、名称或阶段', 'aria-label': '搜索档案',
+          value: filter, onChange: e => onFilter(e.target.value),
+        })),
+        filtered.length === 0 && h('div', { style: css.empty }, '没有匹配的档案'),
+        h('div', { className: 'file-list' }, filtered.map(r =>
+          h('div', { key: r.symbol, className: 'file' + (selected === r.symbol ? ' active' : '') },
+            h('button', {
+              className: 'file-select', 'aria-pressed': selected === r.symbol,
+              ref: selected === r.symbol ? activeFile : null,
+              onClick: e => {
                 onSelect(r.symbol)
-              }
+                e.currentTarget.closest('main').scrollTop = 0
+              },
             },
-            style: {
-              ...css.card,
-              ...(selected === r.symbol ? css.cardActive : null),
-              width: '100%',
-              textAlign: 'left',
-              cursor: 'pointer',
-              marginBottom: 8,
-              padding: '12px 12px 10px',
-            },
-          }, [
-            h('div', {
-              key: 'top',
-              style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4 },
-            }, [
-              h('strong', { key: 'sym', style: { fontSize: 13 } }, r.symbol),
-              h('span', { key: 'acts', style: { display: 'flex', alignItems: 'center', gap: 4 } }, [
-                h('span', { key: 'v', style: css.chip(verdictTone(r.verdict)) }, r.verdict || '未出'),
-                (hover === r.symbol || confirming === r.symbol || selected === r.symbol)
-                  ? h('button', {
-                    key: 'del',
-                    type: 'button',
-                    title: confirming === r.symbol ? '再点一次确认删除' : '删除这份档案',
-                    onClick: (e) => {
-                      e.stopPropagation()
-                      if (confirming === r.symbol) {
-                        setConfirming('')
-                        if (onDelete) onDelete(r.symbol)
-                      } else {
-                        setConfirming(r.symbol)
-                      }
-                    },
-                    style: {
-                      ...css.btnGhost,
-                      ...(confirming === r.symbol
-                        ? { color: 'var(--dsw-alias-state-error-primary)', fontWeight: 600 }
-                        : null),
-                    },
-                  }, confirming === r.symbol ? '确认删' : '删')
-                  : null,
-              ]),
-            ]),
-            h('div', { key: 'name', style: { ...css.muted, marginBottom: 6 } }, r.name || '未命名'),
-            h('div', {
-              key: 'meta',
-              style: { display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11 },
-            }, [
-              h('span', { key: 'st', style: { fontWeight: 550 } }, STAGE_LABEL[r.stage] || r.stage),
-              h('span', { key: 'pos', style: css.muted },
-                r.qty > 0 ? (r.qty + ' 股 @ ' + r.avgCost) : '空仓'),
-            ]),
-          ])),
-      ])
+              h('strong', null, r.name || '未命名'),
+              h('small', null, r.symbol),
+              h('span', { className: 'file-meta' },
+                h('span', null, STAGE_LABEL[r.stage] || r.stage),
+                h('span', { style: css.chip(verdictTone(r.verdict)) }, r.verdict || '未出'),
+                h('small', null, r.qty > 0 ? r.qty + ' 股 @ ' + r.avgCost : '空仓'))),
+            h('button', {
+              type: 'button', className: 'remove' + (confirming === r.symbol ? ' confirm' : ''),
+              title: confirming === r.symbol ? '再点一次确认删除' : '删除这份档案',
+              'aria-label': (confirming === r.symbol ? '确认删除 ' : '删除档案 ') + r.symbol,
+              onClick: () => {
+                if (confirming === r.symbol) {
+                  setConfirming('')
+                  if (onDelete) onDelete(r.symbol)
+                } else setConfirming(r.symbol)
+              },
+            }, confirming === r.symbol ? '确认删除' : icon('trash', 15))))))
     }
 
     /**
@@ -684,7 +531,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function StartResearch({ ctx }) {
+    function StartResearch({ ctx, onStarted }) {
       const [symbol, setSymbol] = useState('')
       const [name, setName] = useState('')
       const [error, setError] = useState('')
@@ -700,6 +547,7 @@ window.__ModuleLoader__.load({
           const nav = workspaceNav(ctx)
           if (nav && typeof nav.startSession === 'function') {
             nav.startSession(undefined, { prompt, whenDraftExists: 'replace' })
+            onStarted?.()
             return
           }
           throw new Error('当前客户端不支持直接新建会话，提示词已复制到剪贴板')
@@ -713,31 +561,18 @@ window.__ModuleLoader__.load({
         }
       }
 
-      return h('div', { style: { display: 'grid', gap: 8 } }, [
-        h('input', {
-          key: 'symbol',
-          style: css.input,
-          placeholder: '代码，如 600519.SH / AAPL.US（留空则先问）',
-          value: symbol,
-          onChange: (e) => setSymbol(e.target.value),
-        }),
-        h('input', {
-          key: 'name',
-          style: css.input,
-          placeholder: '公司名（可选）',
-          value: name,
-          onChange: (e) => setName(e.target.value),
-        }),
-        h('div', { key: 'hint', style: css.muted },
-          '会在新对话里附上调研提示词；档案由 agent 在调研阶段用 stock_os init 创建。'),
-        error ? h('div', { key: 'err', style: { ...css.muted, ...css.danger } }, error) : null,
-        h('button', {
-          key: 'go',
-          type: 'button',
-          style: css.btnPrimary,
-          onClick: open,
-        }, '在新对话里开始调研'),
-      ])
+      return h('form', { className: 'research', onSubmit: e => { e.preventDefault(); open() } },
+        h('label', null, '股票代码', h('input', {
+          style: css.input, placeholder: '例如 600519.SH / 00700.HK / AAPL.US',
+          value: symbol, onChange: e => setSymbol(e.target.value),
+        })),
+        h('label', null, '公司名称', h('span', null, '（可选）'), h('input', {
+          style: css.input, placeholder: '输入公司名称',
+          value: name, onChange: e => setName(e.target.value),
+        })),
+        h('small', null, '新对话会附上调研提示词，助手将在调研时建档。代码留空时会先询问。'),
+        error && h('div', { role: 'alert', style: css.danger }, error),
+        h('button', { type: 'submit', style: css.btnPrimary }, '在新对话里开始调研', icon('arrow', 16)))
     }
 
     function formatTtmWhen(iso) {
@@ -970,11 +805,11 @@ window.__ModuleLoader__.load({
       const stats = result && result.stats
 
       return h(Fragment, null, [
-        h('div', { key: 'page', style: { maxWidth: 720, display: 'grid', gap: 12 } }, [
+        h('div', { key: 'page', className: 'valuation' }, [
           h('div', { key: 'intro', style: css.card }, [
-            h('div', { key: 't', style: { fontSize: 14, fontWeight: 650, marginBottom: 6 } }, 'TTM 估值'),
+            h('h2', { key: 't', style: { marginBottom: 10 } }, icon('ttm'), '历史估值带'),
             h('div', { key: 'd', style: { ...css.bodyText, color: 'var(--dsw-alias-label-secondary)' } },
-              '独立模块：自动拉取 A/H/美周频 PE(TTM)，初始回溯年数 1–10（默认 8）。每只股票只保留一张报告。打开后可在页内改时间范围并手动刷新行情，图表会跟着更新，不会因为生成时间或年数不同再多出卡片。'),
+              '查看 A 股、港股和美股的周度市盈率（TTM）估值带。每只股票保留一份报告，可在报告内调整时间范围、刷新行情。'),
           ]),
           h('div', { key: 'form', style: { ...css.card, display: 'grid', gap: 8 } }, [
             h('input', {
@@ -1008,10 +843,10 @@ window.__ModuleLoader__.load({
                   if (e.key === 'Enter') openChat()
                 },
               }),
-              h('span', { key: 'yr', style: css.muted }, '初始窗口，打开报告后还能改'),
+              h('span', { key: 'yr', style: css.muted }, '1–10 年，默认 8 年'),
             ]),
             h('div', { key: 'hint', style: css.muted },
-              '「新对话」会附上 stock_ttm 提示词；「直接生成」只写这一只股票的那一份 HTML。打开报告后可改时间范围，或手动刷新行情。'),
+              '可在新对话中继续，或直接生成这只股票的 HTML 报告。'),
             error ? h('div', { key: 'err', style: { ...css.muted, ...css.danger } }, error) : null,
             h('div', { key: 'actions', style: { display: 'flex', flexWrap: 'wrap', gap: 8 } }, [
               h('button', {
@@ -1060,7 +895,7 @@ window.__ModuleLoader__.load({
               style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
             }, [
               h('div', { key: 'title', style: { fontSize: 14, fontWeight: 650 } },
-                '报告卡片（每只股票一张）'),
+                '估值报告'),
               h('button', {
                 key: 'refresh',
                 type: 'button',
@@ -1096,7 +931,7 @@ window.__ModuleLoader__.load({
               : null,
             history.length === 0
               ? h('div', { key: 'empty', style: css.muted },
-                historyBusy ? '扫描 reports…' : 'reports 下还没有 *-ttm.html / *.ttm.html。生成一次后会出现卡片。')
+                historyBusy ? '正在读取报告…' : historyFilter ? '没有匹配的估值报告。' : '暂无报告。生成后可在这里查看。')
               : h('div', {
                 key: 'grid',
                 style: {
@@ -1631,7 +1466,7 @@ window.__ModuleLoader__.load({
         return h('div', { style: css.empty }, [
           h('div', { key: 't', style: { fontWeight: 600, marginBottom: 6, color: 'var(--dsw-alias-label-primary)' } },
             '选择一只股票'),
-          h('div', { key: 'd' }, '从左侧点开档案，或开始调研。面板只看状态；买卖与改规则仍在对话里完成。'),
+          h('div', { key: 'd' }, '选择股票档案或开始调研。买卖与修改规则仍在对话里完成。'),
         ])
       }
       if (error) return h('div', { style: { ...css.card, ...css.danger } }, error)
@@ -1688,13 +1523,12 @@ window.__ModuleLoader__.load({
       ])
 
       return h(Fragment, null, [
-        h('div', { key: 'hero', style: css.hero }, [
+        h('div', { key: 'hero', className: 'overview', style: css.card }, [
           h('div', {
-            key: 'head',
-            style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+            key: 'head', className: 'detail-head',
           }, [
             h('div', { key: 'left' }, [
-              h('div', { key: 'title', style: { fontSize: 16, fontWeight: 650 } },
+              h('div', { key: 'title', style: { fontSize: 19, fontWeight: 650 } },
                 (d.symbol || symbol) + (d.name ? ' · ' + d.name : '')),
               h('div', {
                 key: 'meta',
@@ -1740,12 +1574,7 @@ window.__ModuleLoader__.load({
           h(StagePipeline, { key: 'pipe', stage: d.stage }),
           next
             ? h('div', {
-              key: 'next',
-              style: {
-                marginTop: 14,
-                paddingTop: 12,
-                borderTop: '0.5px solid var(--dsw-alias-border-l1)',
-              },
+              key: 'next', className: 'next-step',
             }, [
               h('div', { key: 'eyebrow', style: { ...css.muted, marginBottom: 4 } },
                 '下一步' + (next.playbook ? ' · 手册 ' + (PLAYBOOK_LABEL[next.playbook] || next.playbook) : '')),
@@ -1776,9 +1605,9 @@ window.__ModuleLoader__.load({
 
         readiness
           ? h('div', { key: 'ready', style: { ...css.card, marginBottom: 14 } }, [
-            h('div', { key: 'h', style: { fontSize: 13, fontWeight: 600, marginBottom: 4 } }, '就绪度'),
+            h('strong', { key: 'h' }, '就绪度'),
             h('div', { key: 'hint', style: { ...css.muted, marginBottom: 4 } },
-              '点缺失项可跳到对应手册'),
+              '选择任一项，查看对应手册。'),
             h(ReadinessRow, { key: 'row', readiness, onJump: jumpReady }),
           ])
           : null,
@@ -2002,12 +1831,21 @@ window.__ModuleLoader__.load({
         onClick: () => setMode(id),
       }, label)
 
-      return h('div', { style: css.grid }, [
+      const chooseStage = (stage, event) => {
+        setActive(stage)
+        event.currentTarget.closest('main').scrollTop = 0
+      }
+      return h('div', { className: 'playbooks split' }, [
         h('style', { key: 'md-css' }, MD_CSS),
-        h('div', { key: 'nav' }, ordered.map((s) => h('button', {
+        h('label', { key: 'picker', className: 'stage-picker' }, icon('playbooks'), '投资阶段',
+          h('select', {
+            style: css.input, value: active, onChange: e => chooseStage(e.target.value, e),
+          }, ordered.map(s => h('option', { key: s.stage, value: s.stage }, PLAYBOOK_LABEL[s.stage] || s.stage)))),
+        h('div', { key: 'nav', className: 'stage-list' }, ordered.map((s) => h('button', {
           key: s.stage,
           type: 'button',
-          onClick: () => setActive(s.stage),
+          'aria-current': active === s.stage ? 'step' : undefined,
+          onClick: e => chooseStage(s.stage, e),
           style: {
             ...css.card,
             ...(active === s.stage ? css.cardActive : null),
@@ -2369,6 +2207,7 @@ window.__ModuleLoader__.load({
           key: 'form',
           onSubmit: appendNote,
           style: {
+            ...css.card,
             display: 'flex',
             flexWrap: 'wrap',
             gap: 8,
@@ -2406,7 +2245,7 @@ window.__ModuleLoader__.load({
         ]),
         error ? h('div', { key: 'e', style: { ...css.danger, marginBottom: 8 } }, error) : null,
         tree.length === 0
-          ? h('div', { key: 'empty', style: css.empty }, '还没有流水。')
+          ? h('div', { key: 'empty', className: 'empty-journal', style: css.card }, icon('journal', 32), h('strong', null, '还没有流水'), pickSymbol ? '输入内容，记录第一条决策。' : '选择股票档案后，就可以记录决策。')
           : h('div', { key: 'tree', style: { display: 'grid', gap: 8 } },
             tree.map((group) => {
               const open = !!expanded[group.key]
@@ -2493,7 +2332,7 @@ window.__ModuleLoader__.load({
     }
 
     const PIE_COLORS = [
-      '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6',
+      '#148575', '#577fc2', '#dba14b', '#d86d5a', '#9172bf',
       '#06B6D4', '#F97316', '#84CC16', '#EC4899', '#64748B',
     ]
 
@@ -2914,21 +2753,9 @@ window.__ModuleLoader__.load({
       const data = (slices || []).filter((s) => s.amount > 0)
       const total = data.reduce((s, x) => s + x.amount, 0)
       if (!data.length || total <= 0) {
-        return h('div', {
-          style: {
-            ...css.empty,
-            width: size,
-            height: size,
-            boxSizing: 'border-box',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            margin: '0 auto',
-          },
-        }, '填写金额后显示占比饼图')
+        return h('div', { className: 'empty-pie' }, icon('portfolio', 36), '填写金额后显示资产占比')
       }
       const r = size / 2
-      const inner = r * 0.58
       let angle = -Math.PI / 2
       const paths = data.length === 1
         ? [h('circle', {
@@ -2962,11 +2789,11 @@ window.__ModuleLoader__.load({
             strokeWidth: 1.5,
           })
         })
-      return h('div', { style: { position: 'relative', width: size, height: size, margin: '0 auto' } }, [
+      return h('div', { style: { position: 'relative', width: '100%', maxWidth: size, aspectRatio: '1', margin: '0 auto' } }, [
         h('svg', {
           key: 'svg',
-          width: size,
-          height: size,
+          width: '100%',
+          height: '100%',
           viewBox: '0 0 ' + size + ' ' + size,
           role: 'img',
           'aria-label': '投资组合占比',
@@ -2975,10 +2802,7 @@ window.__ModuleLoader__.load({
           key: 'hole',
           style: {
             position: 'absolute',
-            left: (size - inner * 2) / 2,
-            top: (size - inner * 2) / 2,
-            width: inner * 2,
-            height: inner * 2,
+            inset: '21%',
             borderRadius: '50%',
             background: 'var(--dsw-alias-bg-layer-1)',
             display: 'flex',
@@ -3322,7 +3146,7 @@ window.__ModuleLoader__.load({
           style: { ...css.card, ...css.danger },
         }, error) : null,
         h('div', {
-          key: 'main',
+          key: 'main', className: 'allocation',
           style: {
             display: 'grid',
             gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
@@ -3345,7 +3169,7 @@ window.__ModuleLoader__.load({
               key: 'head',
               style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 },
             }, [
-              h('div', { key: 't', style: { fontSize: 13, fontWeight: 650 } }, '占比饼图'),
+              h('div', { key: 't', style: { fontSize: 13, fontWeight: 650 } }, '资产占比'),
               h('div', { key: 'mode', style: { display: 'flex', gap: 4 } }, [
                 ['major', '按大类'],
                 ['item', '按明细'],
@@ -3367,13 +3191,13 @@ window.__ModuleLoader__.load({
               }, label))),
             ]),
             h('div', {
-              key: 'pieWrap',
+              key: 'pieWrap', className: 'pie-wrap',
               style: {
                 flex: 1,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                minHeight: 320,
+                minHeight: 180,
                 padding: '8px 0',
               },
             }, h(PieChart, { key: 'pie', slices: pieSlices, size: 320 })),
@@ -3472,7 +3296,7 @@ window.__ModuleLoader__.load({
                     }, '删除'),
                   ]),
                   h('div', {
-                    key: 'r2',
+                    key: 'r2', className: 'asset-values',
                     style: {
                       display: 'grid',
                       gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.9fr)',
@@ -3518,27 +3342,97 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    function MeetingsCalendarView() {
-      return h('div', {
-        style: {
-          flex: 1,
-          minHeight: 0,
-          height: '100%',
-          overflow: 'hidden',
-          background: 'var(--dsw-alias-bg-base)',
-        },
-      }, h('iframe', {
-        title: '政策日历',
-        src: MEETINGS_URL,
-        style: {
-          width: '100%',
-          height: '100%',
-          border: 0,
-          display: 'block',
-          background: 'transparent',
-        },
-      }))
+    const icons = {
+      dossiers: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+      portfolio: 'M10 3a9 9 0 1 0 11 11H10ZM14 2v8h8a9 9 0 0 0-8-8Z',
+      journal: 'M6 3h13a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM3 8h4m-4 8h4m3-8h6m-6 4h4',
+      ttm: 'M3 3v18h18M6 14l5-6 4 3 6-7M6 18h1m4-4v4m5-3v3m5-8v8',
+      meetings: 'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18M7 14h2m3 0h1m3 0h1M7 17h2',
+      macro: 'M2 7q2-3 5 0t5 0 5 0 5 0M2 12q2-3 5 0t5 0 5 0 5 0M2 17q2-3 5 0t5 0 5 0 5 0',
+      playbooks: 'M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15',
+      prompts: 'M4 3h16q2 0 2 2v11q0 2-2 2H9l-6 4v-4q-1 0-1-2V5q0-2 2-2ZM7 8l3 3-3 3m6-1h4',
+      notes: 'M5 3h10l5 5v13H5zM14 3v6h6M9 13h7m-7 4h4',
+      learn: 'M2 9l10-5 10 5-10 5ZM6 11v6q6 5 12 0v-6m4-2v7',
+      lifetime: 'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM12 7v5l4 2',
+      refresh: 'M21 10a9 9 0 0 0-15-5L3 8m0-5v5h5M3 14a9 9 0 0 0 15 5l3-3m0 5v-5h-5',
+      database: 'M4 6c0-5 16-5 16 0S4 11 4 6v12c0 5 16 5 16 0V6M4 12c0 5 16 5 16 0',
+      menu: 'M4 3h16q2 0 2 2v14q0 2-2 2H4q-2 0-2-2V5q0-2 2-2ZM9 3v18',
+      add: 'M12 4v16M4 12h16',
+      close: 'M6 6l12 12M6 18 18 6',
+      right: 'M9 6l6 6-6 6',
+      arrow: 'M4 12h16m-6-6 6 6-6 6',
+      search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6',
+      trash: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+      check: 'M5 12l5 5L20 7',
+      folder: 'M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2ZM2 10h20',
+      download: 'M4 16v5h16v-5m-8-13v13l-5-5m5 5 5-5',
+      upload: 'M4 16v5h16v-5m-8 0V3L7 8m5-5 5 5',
     }
+    function icon(id, size = 18) {
+      return h('svg', {
+        key: id, width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round',
+        strokeLinejoin: 'round', 'aria-hidden': true,
+      }, h('path', { d: icons[id] }))
+    }
+
+    function navigationLabels(t) {
+      const groups = [
+        [t('investing'), ['dossiers', 'portfolio', 'journal']],
+        [t('research'), ['ttm', 'meetings', 'macro']],
+        [t('library'), ['playbooks', 'prompts', 'notes', 'learn', 'lifetime']],
+      ]
+      const tabLabel = id => t('tab' + id[0].toUpperCase() + id.slice(1))
+      return { t, groups, tabLabel }
+    }
+
+    function Navigation({ t, groups, tabLabel, tab, onSelect, onClose, onBackup }) {
+      return h(Fragment, null, [
+        h('div', { key: 'brand', className: 'brand' }, [
+          h('svg', { key: 'logo', width: 34, height: 34, viewBox: '0 0 36 36', 'aria-hidden': true },
+            h('path', { fill: '#92eed2', d: 'M2 18 10 10V32H2zM14 12l8-8v21l-8 7zM26 10l8-8v15l-8 7z' })),
+          h('strong', { key: 'name' }, 'Stock OS'),
+          onClose && h('button', { key: 'close', onClick: onClose, 'aria-label': '关闭导航' }, icon('close')),
+        ]),
+        h('nav', { key: 'nav', className: 'tabs', 'aria-label': '主导航' },
+          groups.map(([name, ids]) => h('div', { key: name }, [
+            h('div', { key: 'label', className: 'group-title' }, name),
+            ...ids.map(id => h('button', {
+              key: id, title: tabLabel(id), 'aria-label': tabLabel(id),
+              'aria-current': tab === id ? 'page' : undefined,
+              onClick: () => { onSelect(id); onClose?.() },
+            }, [icon(id), h('span', { key: 'text' }, tabLabel(id))])),
+          ]))),
+        h('div', { key: 'bottom', className: 'nav-foot' },
+          h('button', { title: '数据管理', 'aria-label': '数据管理', onClick: () => { onClose?.(); onBackup() } },
+            icon('database'), h('span', null, t('manage')), icon('right', 15))),
+      ])
+    }
+
+    function Dashboard({ ctx, t, tabLabel, rows, stats, onSelect }) {
+      const metrics = [
+        [t('allFiles'), rows.length],
+        [t('prior'), stats.byStage?.research || 0],
+        [t('holdings'), stats.holding || 0],
+      ]
+      return h(Fragment, null, [
+        h('section', { key: 'summary', className: 'summary' + (rows.length ? ' compact' : '') },
+          h('div', { className: 'landscape', 'aria-hidden': true }),
+          h('div', { className: 'summary-title' }, h('h2', null, t('title')), h('p', null, t('subtitle'))),
+          h('dl', null, metrics.map(([name, n]) => h('div', { key: name }, h('dt', null, name), h('dd', null, n))))),
+        !rows.length && h('div', { key: 'first', className: 'first-run' },
+          h('section', { style: css.card },
+            h('h2', null, icon('search', 20), t('newDossier')),
+            h(StartResearch, { ctx })),
+          h('section', { style: css.card, className: 'shortcuts' },
+            h('h2', null, '常用工具'),
+            ...[['ttm', '查看 A 股、港股和美股的历史估值'], ['playbooks', '从买前调研到清仓复盘'], ['notes', '按章节查阅财报分析要点']].map(([id, desc]) =>
+              h('button', { key: id, onClick: () => onSelect(id) },
+                h('i', null, icon(id, 21)), h('span', null, h('strong', null, tabLabel(id)), h('small', null, desc)), icon('right', 16))))),
+      ])
+    }
+
+    const sheets = { meetings: MEETINGS_URL, macro: MACRO_URL, notes: NOTES_URL, learn: LEARN_URL, lifetime: LIFE_TIME_URL }
 
     function LedgerPage({ ctx }) {
       const [tab, setTab] = useState('dossiers')
@@ -3549,10 +3443,17 @@ window.__ModuleLoader__.load({
       const [filter, setFilter] = useState('')
       const [error, setError] = useState('')
       const [playbookStage, setPlaybookStage] = useState('conductor')
-      const [researchOpen, setResearchOpen] = useState(false)
+      const [collapsed, setCollapsed] = useState(false)
+      const [refreshing, setRefreshing] = useState(false)
+      const [loaded, setLoaded] = useState(false)
+      const drawer = useRef(null)
+      const research = useRef(null)
+      const backup = useRef(null)
       const [backupBusy, setBackupBusy] = useState('')
       const [backupNote, setBackupNote] = useState('')
       const t = ctx.locale.bind(NS)
+      const labels = navigationLabels(t)
+      const { tabLabel, groups } = labels
       const selectedRow = rows.find((r) => r.symbol === selected) || null
 
       const refresh = useCallback(async () => {
@@ -3568,7 +3469,7 @@ window.__ModuleLoader__.load({
         }
       }, [selected])
 
-      useEffect(() => { refresh() }, [])
+      useEffect(() => { refresh().finally(() => setLoaded(true)) }, [])
 
       function continueInChat(dossier, promptOverride) {
         const symbol = dossier && dossier.symbol
@@ -3681,134 +3582,94 @@ window.__ModuleLoader__.load({
         input.click()
       }
 
-      return h('div', { style: css.page }, [
-        h('header', { key: 'header', style: css.header }, [
-          h('div', { key: 'left' }, [
-            h('h1', { key: 't', style: css.title }, t('title')),
-            h('p', { key: 's', style: css.sub },
-              t('subtitle') + (dir ? ' · ' + dir : '')),
-          ]),
-          h('div', { key: 'right', style: { display: 'flex', gap: 8, alignItems: 'center' } }, [
-            selected
-              ? h('span', { key: 'cur', style: css.chip('neutral') }, '当前 ' + selected)
-              : null,
-            h('span', { key: 'stat', style: css.chip('neutral') },
-              (rows.length || 0) + ' 档案 · ' + (stats.holding || 0) + ' 持仓'),
+      const openBackup = () => backup.current.showModal()
+      const closeButton = (ref) => h('button', {
+        className: 'icon-button', 'aria-label': '关闭', onClick: () => ref.current.close(),
+      }, icon('close'))
+
+      return h('div', { className: 'stock-os-host' }, [
+        h('link', { key: 'style', rel: 'stylesheet', href: '/stock-os/ledger.css' }),
+        h('div', { key: 'layout', className: 'ledger' + (collapsed ? ' collapsed' : '') }, [
+          h('aside', { key: 'sidebar', className: 'sidebar' },
+            h(Navigation, { ...labels, tab, onSelect: setTab, onBackup: openBackup })),
+          h('dialog', { key: 'drawer', ref: drawer, className: 'sidebar drawer', 'aria-label': '主导航',
+            onClick: e => { if (e.target === drawer.current && e.clientX > drawer.current.offsetWidth) drawer.current.close() },
+          }, h(Navigation, { ...labels, tab, onSelect: setTab, onBackup: openBackup, onClose: () => drawer.current.close() })),
+          h('dialog', { key: 'backup', ref: backup, 'aria-label': '数据管理' },
+            h('h2', null, icon('database'), '数据管理', closeButton(backup)),
+            h('p', null, '本地数据目录'),
+            h('code', null, dir || '—'),
+            h('p', null, '导出全部账本数据为 ZIP 文件。导入时仅追加本机没有的数据，保留已有档案。'),
+            h('footer', null,
+              h('button', { style: css.btn, disabled: !!backupBusy, onClick: () => {
+                backup.current.close()
+                pickBackupImport()
+              } }, icon('upload', 16), '导入数据'),
+              h('button', { style: css.btnPrimary, disabled: !!backupBusy, onClick: () => {
+                backup.current.close()
+                exportBackup()
+              } }, icon('download', 16), '导出数据'))),
+          h('dialog', { key: 'research', ref: research, 'aria-label': t('newDossier') },
+            h('h2', null, icon('search'), t('newDossier'), closeButton(research)),
+            h(StartResearch, { ctx, onStarted: () => research.current.close() })),
+          h('header', { key: 'header', className: 'topbar' },
+            h('button', { className: 'icon-button desktop', 'aria-expanded': !collapsed,
+              title: collapsed ? '展开导航' : '收起导航', onClick: () => setCollapsed(!collapsed) }, icon('menu', 20)),
+            h('button', { className: 'icon-button mobile', 'aria-label': '打开导航',
+              onClick: () => drawer.current.showModal() }, icon('menu', 20)),
+            h('span', { className: 'crumb' }, groups.find(([, ids]) => ids.includes(tab))[0], icon('right', 14)),
+            h('h1', null, tabLabel(tab)),
+            selected && h('span', { className: 'current' }, icon('folder', 15), selected),
             h('button', {
-              key: 'export',
-              type: 'button',
-              style: css.btn,
-              disabled: Boolean(backupBusy),
-              onClick: exportBackup,
-              title: '把本机全部账本数据导出为 zip',
-            }, backupBusy === 'export' ? '导出中…' : '导出数据'),
-            h('button', {
-              key: 'import',
-              type: 'button',
-              style: css.btn,
-              disabled: Boolean(backupBusy),
-              onClick: pickBackupImport,
-              title: '导入 zip，并追加到本机数据目录',
-            }, backupBusy === 'import' ? '导入中…' : '导入数据'),
-            h('button', {
-              key: 'refresh',
-              type: 'button',
-              style: css.btn,
-              onClick: refresh,
-            }, t('refresh')),
-          ]),
-        ]),
-        backupNote ? h('div', { key: 'backup', style: { ...css.muted, margin: '0 0 8px' } }, backupNote) : null,
-        h('div', { key: 'tabs', style: css.tabs }, [
-          ['dossiers', t('tabDossiers')],
-          ['portfolio', t('tabPortfolio')],
-          ['ttm', t('tabTtm')],
-          ['meetings', t('tabMeetings')],
-          ['macro', t('tabMacro')],
-          ['playbooks', t('tabPlaybooks')],
-          ['prompts', t('tabPrompts')],
-          ['journal', t('tabJournal')],
-          ['notes', t('tabNotes')],
-          ['learn', t('tabLearn')],
-          ['lifetime', t('tabLifetime')],
-        ].map(([id, label]) => h('button', {
-          key: id,
-          type: 'button',
-          style: css.tab(tab === id),
-          onClick: () => setTab(id),
-        }, label))),
-        h('div', {
-          key: 'body',
-          style: (tab === 'notes' || tab === 'macro' || tab === 'lifetime' || tab === 'learn' || tab === 'meetings')
-            ? { ...css.body, padding: '0 0 0', overflow: 'hidden', display: 'flex', flexDirection: 'column' }
-            : css.body,
-        }, [
-          error ? h('div', {
-            key: 'err',
-            style: { ...css.card, ...css.danger, marginBottom: 12 },
-          }, error) : null,
-          tab === 'dossiers' ? h('div', { key: 'd', style: css.grid }, [
-            h('div', { key: 'left' }, [
+              className: 'refresh', disabled: refreshing, title: '刷新账本档案', 'aria-label': t('refresh'),
+              onClick: async () => {
+                setRefreshing(true)
+                try { await refresh() } finally { setRefreshing(false) }
+              },
+            }, icon('refresh', 16), h('span', null, t('refresh'))),
+            tab === 'dossiers' && rows.length > 0 && h('button', {
+              style: css.btnPrimary, className: 'new-research', onClick: () => research.current.showModal(),
+            }, icon('add', 16), t('newDossier'))),
+          h('main', { key: tab, className: sheets[tab] ? 'sheet' : 'workspace', 'aria-label': tabLabel(tab) }, [
+            (backupBusy || backupNote) && h('div', { key: 'note', className: 'notice', role: 'status' },
+              backupBusy ? (backupBusy === 'export' ? '导出中…' : '导入中…') : backupNote,
+              !backupBusy && h('button', { className: 'icon-button', 'aria-label': '关闭', onClick: () => setBackupNote('') }, icon('close'))),
+            error && h('div', { key: 'err', style: { ...css.card, ...css.danger, marginBottom: 12 }, role: 'alert' }, error),
+            sheets[tab] && h('iframe', { key: tab, title: tabLabel(tab), src: sheets[tab] }),
+            tab === 'dossiers' && (loaded
+              ? h(Dashboard, { ...labels, ctx, key: 'dashboard', rows, stats, onSelect: setTab })
+              : h('p', { key: 'loading', role: 'status' }, '正在读取档案…')),
+            tab === 'dossiers' && rows.length > 0 ? h('div', { key: 'd', className: 'dossiers split' }, [
               h(DossierList, {
-                key: 'list',
-                rows,
-                selected,
-                onSelect: setSelected,
-                onDelete: removeDossier,
-                filter,
-                onFilter: setFilter,
+                key: 'list', rows, selected, onSelect: setSelected, onDelete: removeDossier,
+                filter, onFilter: setFilter,
               }),
-              h('div', { key: 'init', style: { ...css.card, marginTop: 8 } }, [
-                h('button', {
-                  key: 'toggle',
-                  type: 'button',
-                  style: {
-                    ...css.btnGhost,
-                    width: '100%',
-                    textAlign: 'left',
-                    padding: '4px 0',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: 'var(--dsw-alias-label-primary)',
-                  },
-                  onClick: () => setResearchOpen(!researchOpen),
-                }, (researchOpen ? '▾ ' : '▸ ') + t('newDossier')),
-                researchOpen
-                  ? h(StartResearch, { key: 'form', ctx })
-                  : h('div', { key: 'hint', style: { ...css.muted, marginTop: 4 } },
-                    '填代码后开新对话，从年报底稿准备开始。'),
-              ]),
-            ]),
-            h('div', { key: 'right' }, h(DetailPanel, {
+              h('div', { key: 'right' }, h(DetailPanel, {
+                symbol: selected,
+                onContinue: continueInChat,
+                onOpenPlaybook: openPlaybook,
+                onOpenPrompts: () => setTab('prompts'),
+              })),
+            ]) : null,
+            tab === 'portfolio' ? h(PortfolioView, { key: 'pf', ctx }) : null,
+            tab === 'ttm' ? h(TtmValuation, { key: 'ttm', ctx }) : null,
+            tab === 'playbooks' ? h(PlaybooksView, {
+              key: 'pb-' + playbookStage,
+              initialStage: playbookStage,
+            }) : null,
+            tab === 'prompts' ? h(PromptsView, {
+              key: 'pr',
               symbol: selected,
-              onContinue: continueInChat,
-              onOpenPlaybook: openPlaybook,
-              onOpenPrompts: () => setTab('prompts'),
-            })),
-          ]) : null,
-          tab === 'portfolio' ? h(PortfolioView, { key: 'pf', ctx }) : null,
-          tab === 'ttm' ? h(TtmValuation, { key: 'ttm', ctx }) : null,
-          tab === 'meetings' ? h(MeetingsCalendarView, { key: 'meetings' }) : null,
-          tab === 'macro' ? h(MacroView, { key: 'macro' }) : null,
-          tab === 'playbooks' ? h(PlaybooksView, {
-            key: 'pb-' + playbookStage,
-            initialStage: playbookStage,
-          }) : null,
-          tab === 'prompts' ? h(PromptsView, {
-            key: 'pr',
-            symbol: selected,
-            name: selectedRow && selectedRow.name,
-            qty: selectedRow && selectedRow.qty,
-            avgCost: selectedRow && selectedRow.avgCost,
-            onGoWorkspace: () => setTab('dossiers'),
-          }) : null,
-          tab === 'journal' ? h(JournalView, {
-            key: 'j',
-            focusSymbol: selected || '',
-          }) : null,
-          tab === 'notes' ? h(NotesView, { key: 'notes' }) : null,
-          tab === 'learn' ? h(LearnView, { key: 'learn' }) : null,
-          tab === 'lifetime' ? h(LifeTimeView, { key: 'lifetime' }) : null,
+              name: selectedRow && selectedRow.name,
+              qty: selectedRow && selectedRow.qty,
+              avgCost: selectedRow && selectedRow.avgCost,
+              onGoWorkspace: () => setTab('dossiers'),
+            }) : null,
+            tab === 'journal' ? h(JournalView, {
+              key: 'j',
+              focusSymbol: selected || '',
+            }) : null,
+          ]),
         ]),
       ])
     }
@@ -3847,7 +3708,7 @@ window.__ModuleLoader__.load({
       if (error) return h('div', { style: { ...css.card, ...css.danger } }, error)
 
       return h('div', null, [
-        h('div', { key: 'intro', style: { ...css.card, marginBottom: 12 } }, [
+        h('div', { key: 'intro', className: 'prompt-intro', style: { ...css.card, marginBottom: 12 } }, [
           h('div', {
             key: 'top',
             style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 },
@@ -3869,12 +3730,18 @@ window.__ModuleLoader__.load({
           h('div', { key: 'n', style: { ...css.muted, marginTop: 6 } },
             '规则：年报底稿（stock_filings）与 stock_data check 通过前不写 verdict；没有宪法不建仓；先 stock_next 再动手。'),
         ]),
-        stages.map((s) => h('section', { key: s.stage, style: { ...css.card, marginBottom: 10 } }, [
+        stages.length > 0 && h('label', { key: 'picker', className: 'stage-picker' }, icon('prompts'), '查找提示词',
+          h('select', {
+            style: css.input, value: '',
+            onChange: e => document.getElementById(e.target.value)?.scrollIntoView({ block: 'start' }),
+          }, h('option', { value: '', disabled: true }, '跳转至投资阶段'),
+          ...stages.map(s => h('option', { key: s.stage, value: 'prompt-' + s.stage }, s.label)))),
+        stages.map((s) => h('section', { key: s.stage, id: 'prompt-' + s.stage, className: 'prompt-stage', style: { ...css.card, marginBottom: 14 } }, [
           h('div', {
             key: 'h',
             style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 4 },
           }, [
-            h('div', { key: 'l', style: { fontSize: 13, fontWeight: 600 } }, s.label),
+            h('h2', { key: 'l' }, s.label),
             h('div', { key: 'w', style: css.muted }, s.when),
           ]),
           ...(s.prompts || []).map((p, i) => h('div', {
@@ -3902,94 +3769,6 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    function NotesView() {
-      return h('div', {
-        style: {
-          flex: 1,
-          minHeight: 0,
-          height: '100%',
-          overflow: 'hidden',
-          background: 'var(--dsw-alias-bg-base)',
-        },
-      }, h('iframe', {
-        title: '财报分析笔记',
-        src: NOTES_URL,
-        style: {
-          width: '100%',
-          height: '100%',
-          border: 0,
-          display: 'block',
-          background: 'transparent',
-        },
-      }))
-    }
-
-    function MacroView() {
-      return h('div', {
-        style: {
-          flex: 1,
-          minHeight: 0,
-          height: '100%',
-          overflow: 'hidden',
-          background: 'var(--dsw-alias-bg-base)',
-        },
-      }, h('iframe', {
-        title: '宏观预测与美联储利率',
-        src: MACRO_URL,
-        style: {
-          width: '100%',
-          height: '100%',
-          border: 0,
-          display: 'block',
-          background: 'transparent',
-        },
-      }))
-    }
-
-    function LearnView() {
-      return h('div', {
-        style: {
-          flex: 1,
-          minHeight: 0,
-          height: '100%',
-          overflow: 'hidden',
-          background: 'var(--dsw-alias-bg-base)',
-        },
-      }, h('iframe', {
-        title: '慢慢学',
-        src: LEARN_URL,
-        style: {
-          width: '100%',
-          height: '100%',
-          border: 0,
-          display: 'block',
-          background: 'transparent',
-        },
-      }))
-    }
-
-    function LifeTimeView() {
-      return h('div', {
-        style: {
-          flex: 1,
-          minHeight: 0,
-          height: '100%',
-          overflow: 'hidden',
-          background: 'var(--dsw-alias-bg-base)',
-        },
-      }, h('iframe', {
-        title: '可支配时间',
-        src: LIFE_TIME_URL,
-        style: {
-          width: '100%',
-          height: '100%',
-          border: 0,
-          display: 'block',
-          background: 'transparent',
-        },
-      }))
-    }
-
     if (typeof window !== 'undefined' && typeof window.__STOCK_OS_TEST__ === 'function') {
       window.__STOCK_OS_TEST__({ LedgerPage, DetailPanel, DossierList, StartResearch, TtmValuation, PromptsView, PortfolioView })
     }
@@ -4001,17 +3780,24 @@ window.__ModuleLoader__.load({
         ctx.effect(() => ctx.locale.register(NS, {
           zh: {
             panel: '投资账本',
+            investing: '投资管理',
+            research: '研究工具',
+            library: '知识与学习',
+            manage: '数据管理',
+            allFiles: '全部档案',
+            prior: '买前调研',
+            holdings: '当前持仓',
             title: '投资决策账本',
-            subtitle: '先看状态，再动手；规则写在交易之前',
+            subtitle: '交易前定好规则，记录每一次投资决策。',
             refresh: '刷新',
             tabDossiers: '工作台',
             tabPortfolio: '投资组合',
-            tabTtm: 'TTM估值',
+            tabTtm: 'TTM 估值',
             tabMeetings: '政策日历',
             tabMacro: '美元潮汐',
-            tabPlaybooks: '手册',
-            tabPrompts: '提示词',
-            tabJournal: '流水',
+            tabPlaybooks: '投资手册',
+            tabPrompts: '提示词库',
+            tabJournal: '决策流水',
             tabNotes: '财报笔记',
             tabLearn: '慢慢学',
             tabLifetime: '可支配时间',
@@ -4019,8 +3805,15 @@ window.__ModuleLoader__.load({
           },
           en: {
             panel: 'Ledger',
+            investing: 'Investing',
+            research: 'Research',
+            library: 'Library',
+            manage: 'Manage data',
+            allFiles: 'Dossiers',
+            prior: 'Research',
+            holdings: 'Holdings',
             title: 'Investment decision ledger',
-            subtitle: 'Status first; rules before trades',
+            subtitle: 'Set your rules before trading. Record each decision.',
             refresh: 'Refresh',
             tabDossiers: 'Workspace',
             tabPortfolio: 'Portfolio',
