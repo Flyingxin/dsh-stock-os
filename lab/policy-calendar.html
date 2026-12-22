@@ -262,9 +262,9 @@ ${x.url?ext(x.url,x.url.match(/^https?:\/\/[^/]+\/?$/)?'前往来源网站':/\.p
 let attempts=[]
 function manage(){
 let sources=attempts.length?attempts:data.sources
-openPanel('数据管理',`<h2>${esc(data.origin)} · ${data.live.length} 条动态</h2><p class="muted">${data.refreshedAt?stamp(data.refreshedAt)+' 北京时间':'无刷新时间'}　${saved?(data===built?'可离线阅读':'已保存在本浏览器'):'无法保存缓存，请导出备份'}</p>
+openPanel('数据管理',`<h2>${esc(data.origin)} · ${data.live.length} 条动态</h2><p class="muted">${data.refreshedAt?stamp(data.refreshedAt)+' 北京时间':'无刷新时间'}　${saved?(remote?'已保存到 '+esc(remoteFile):data===built?'可离线阅读':'已保存在本浏览器'):'无法保存缓存，请导出备份'}</p>
 <button class="primary" data-action="refresh" ${busy?'disabled':''}>${I('refresh')} ${busy?'正在刷新':'联网刷新'}</button><button class="secondary" data-action="export">导出 JSON</button>
-<h3>刷新会更新哪些内容？</h3><p>浏览器直接读取${ext('https://www.gov.cn/zhengce/zhengceku/','国务院政策文件库')}和${ext('https://www.gov.cn/yaowen/liebiao/','中国政府网要闻')}，按领域关键词筛选，合并历史记录，最多保留最近 1,500 条。刷新只更新动态、统计和新增列表。</p>
+<h3>刷新会更新哪些内容？</h3><p>${remote?'插件后端':'浏览器直接'}读取${ext('https://www.gov.cn/zhengce/zhengceku/','国务院政策文件库')}和${ext('https://www.gov.cn/yaowen/liebiao/','中国政府网要闻')}，按领域关键词筛选，合并历史记录，最多保留最近 1,500 条。刷新只更新动态、统计和新增列表。</p>
 <p>统计期以数据更新日（北京时间）为截止日，新增指本次新收录，可能包含往年文件。年度解读、会议说明和 ${marks.length} 份关键资料固定于 2026 年 12 月版本。条目数量反映检索样本，受关键词、检索页数和存量记录影响。</p>
 <h3>离线数据</h3><p>支持导入原有的 payload.json 或本页导出的快照。导入会替换当前动态列表，原文件不受影响。</p>
 <button class="secondary" data-action="import" ${busy?'disabled':''}>导入 JSON</button>${data!==built?`<button class="secondary" data-action="restore" ${busy?'disabled':''}>恢复内置快照</button>`:''}
@@ -274,10 +274,37 @@ function notice(txt,warn=false,link=false){
 $('status').hidden=false;$('status').className='notice'+(warn?' warn':'')
 $('status').innerHTML=`<span>${esc(txt)}</span><span class="row">${link?'<button class="link" data-lib="new">查看新增</button>':''}<button class="link" data-action="data">数据详情</button>${busy?'':`<button aria-label="收起提示" data-action="hide">${I('close')}</button>`}</span>`
 }
-function setData(d){
-data=d;try{if(d===built)localStorage.removeItem(storageKey);else localStorage.setItem(storageKey,JSON.stringify(d));saved=true}catch{saved=false}
-if(lib==='new'&&!d.added.length)lib='live'
+function show(d){
+data=d;if(lib==='new'&&!d.added.length)lib='live'
 $('drawer').close();render()
+}
+function setData(d){
+if(remote){saved=true;(d===built?call('/reset',{}):call('/payload',d)).catch(()=>{saved=false;notice('未能写入本地数据目录，请导出备份。',true)})}
+else try{if(d===built)localStorage.removeItem(storageKey);else localStorage.setItem(storageKey,JSON.stringify(d));saved=true}catch{saved=false}
+show(d)
+}
+const api=location.protocol.startsWith('http')?location.pathname.replace(/\/[^/]*$/,'')+'/api/policy':null
+let remote=false,remoteFile='~/.stock-os/macro/policy-calendar.json'
+async function call(path,body){
+let res=await fetch(api+path,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
+let j=await res.json().catch(()=>({}))
+if(!res.ok)throw Object.assign(Error(j.error||'HTTP '+res.status),{body:j})
+return j
+}
+async function connect(){
+if(!api)return
+let p=null
+try{p=await call('/payload')}catch(e){if(e.body?.error!=='policy payload missing')return}
+remote=true
+let local=null
+try{const old=localStorage.getItem(storageKey);if(old)local=parseData(JSON.parse(old))}catch{}
+try{
+if(local&&(!p||(local.refreshedAt||'')>(p.refreshedAt||'')))p=await call('/payload',local)
+if(local)localStorage.removeItem(storageKey)
+}catch{}
+if(p?.storage?.file)remoteFile=p.storage.file
+if(busy)return
+saved=true;data=p?parseData(p):built;render()
 }
 function readDate(it){
 let date=String(it.pubtimeStr||it.DOCRELPUBTIME||'').slice(0,10).replace(/[./]/g,'-')
@@ -307,8 +334,23 @@ return rows
 }finally{clearTimeout(timer)}
 }
 function button(){ $('refresh').disabled=busy;$('refresh').innerHTML=I('refresh',busy?'spin':'')+(busy?'刷新中':'手动刷新') }
+async function refreshRemote(){
+busy=true;button();$('drawer').close();window.scrollTo(0,0)
+attempts=[]
+notice('正在由插件读取公开政策与要闻并写入本地数据目录　·　可继续浏览')
+try{
+let p=await call('/refresh',{})
+attempts=p.sources||[];if(p.storage?.file)remoteFile=p.storage.file
+let d=parseData(p),fail=d.sources.filter(s=>!s.ok).length
+saved=true;show(d)
+busy=false
+notice(`${fail?fail+' 路未返回有效数据，已合并其余来源':'刷新完成'}，新收录 ${d.added.length} 条，共 ${d.live.length} 条动态。`,!!fail,!!d.added.length)
+}catch(e){attempts=e.body?.sources||[];busy=false;notice(e.message||'更新失败，已保留原有数据。',true)}
+finally{busy=false;button()}
+}
 async function refresh(){
 if(busy)return
+if(remote)return refreshRemote()
 busy=true;button();$('drawer').close();window.scrollTo(0,0)
 let i=0,done=0,sources=[],blocks=[]
 attempts=[]
@@ -374,10 +416,10 @@ case 'refresh':refresh();break
 case 'more':limit+=15;results();break
 case 'reset':navigate(3,lib);break
 case 'import':$('file').click();break
-case 'restore':if(!busy&&confirm('恢复内置动态列表？当前浏览器中的更新将被替换。')){attempts=[];setData(built);navigate(0);notice('已恢复内置快照。')}break
+case 'restore':if(!busy&&confirm(remote?'恢复内置动态列表？本地数据目录中的快照文件将被删除。':'恢复内置动态列表？当前浏览器中的更新将被替换。')){attempts=[];setData(built);navigate(0);notice('已恢复内置快照。')}break
 case 'export':{let a=document.createElement('a');a.download='policy-'+stamp(Date.now()).slice(0,10)+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({...base,...data,domains:domains.map(d=>({...d,latest:data.live.filter(x=>x.domains.includes(d.id)).slice(0,5)})),fiscal:{...base.fiscal,latest:data.live.filter(x=>x.domains.includes('fiscal')).slice(0,8)}},null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);break}
 }
 })
-$('close').innerHTML=I('close');$('more').innerHTML=I('down');button();render()
+$('close').innerHTML=I('close');$('more').innerHTML=I('down');button();render();connect()
 
 </script></body></html>
