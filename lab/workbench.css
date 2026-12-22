@@ -1,0 +1,121 @@
+/* Common surfaces for the independently served workbench documents. */
+:root {
+  --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --bg: #f5f7f8;
+  --paper: var(--bg);
+  --white: #fff;
+  --ink: #172f35;
+  --line: #dfe6e7;
+  --muted: #60757a;
+  --ink-soft: #53686e;
+  --accent: #087966;
+  --accent-soft: #eaf7f3;
+  --green: var(--accent);
+  --teal: var(--accent);
+  --blue: var(--accent);
+  --soft: var(--accent-soft);
+  --mist: var(--accent-soft);
+  --r: 14px;
+  --shadow: 0 2px 4px #142f3505;
+  --gutter: clamp(14px, 2.7vw, 40px);
+}
+body[data-sheet] { background: var(--bg); font-family: var(--sans); font-variant-numeric: tabular-nums }
+* { scrollbar-width: thin; scrollbar-color: #889e9d55 transparent }
+body :is(button, a, input, select, summary, textarea):focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+body :is(button, input, select, textarea) { transition: background-color .15s, border-color .15s, color .15s }
+body :is(.card, .panel, .chart-card, .kpi, .gauge, .modal-panel) {
+  background: #fff; box-shadow: var(--shadow); border-radius: var(--r); min-width: 0;
+}
+body :is(.btn, .stat, .tier, .gender-row, .pick, .seg button, .life-legend .item, input, select) { border-radius: 8px }
+body :is(.btn, .seg button, .pick) { background: #fff; border-color: var(--line); font-size: 13px }
+body :is(.btn, .seg button, .pick):hover:not(:disabled) { border-color: var(--teal); color: var(--teal); background: var(--accent-soft) }
+body :is(.btn-primary, .seg button.active, .gender-row.active .pick, .refresh, .more) {
+  background: var(--accent); color: white; border-color: var(--accent);
+}
+body .toolbar { background: var(--bg); padding: 12px 0; gap: 12px }
+body .toolbar h1 { font: 650 18px/1.4 var(--sans) }
+body .wrap { max-width: 1420px }
+body:is([data-sheet=time], [data-sheet=timeline], [data-sheet=treasury]) .wrap {
+  padding: var(--gutter) var(--gutter) 48px;
+}
+body header.hero {
+  background: linear-gradient(110deg, #e1f3ec, #eff9f6); border: 1px solid #d2e9e0;
+  border-radius: 16px; padding: var(--gutter); margin-bottom: 24px;
+}
+body header.hero h1 { font: 700 clamp(21px, 2.6vw, 32px)/1.45 var(--sans); max-width: none }
+body header.hero h1 em { color: var(--teal); font-style: normal }
+body header.hero .lead { font-weight: 400; font-size: 14px; line-height: 1.8; max-width: 68em }
+body :is(.gauge .val, .kpi .val, .tier .h, .stat .v, .panel-head h3) { font-family: var(--sans); font-weight: 600 }
+body :is(.wrap h2, .panel .hd h2) { font: 650 17px/1.5 var(--sans) }
+
+/* Chart pages */
+[data-sheet=macro] { padding: 0 var(--gutter) 32px }
+[data-sheet=macro] .toolbar { margin-bottom: 14px }
+[data-sheet=macro] .grid { gap: 16px }
+[data-sheet=macro] .card { padding: clamp(14px, 1.8vw, 24px) }
+[data-sheet=macro] .card h2 { font-size: 16px }
+[data-sheet=macro] :is(.sub, .status, .meta) { font-size: 13px; line-height: 1.7 }
+[data-sheet=macro] .stats { gap: 8px; margin: 14px 0; align-items: stretch }
+[data-sheet=macro] .stat { padding: 8px 12px; background: var(--bg); border: 0; flex: 1; min-width: 100px }
+[data-sheet=macro] .stat .k { font-size: 11px }
+[data-sheet=macro] .chart-box { height: 190px }
+[data-sheet=macro] .chart-box.fed { height: 225px }
+[data-sheet=macro] .modal-head { background: white }
+[data-sheet=time] :is(.tier.active, .gender-row.active) { border-color: #85c6b8; background: var(--accent-soft) }
+[data-sheet=time] :is(.controls, .grid-2, .assumptions, .gender-rows, .kpi-row) > * { min-width: 0 }
+[data-sheet=time] .kpi-row { grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)) !important }
+[data-sheet=time] .panel { overflow-x: auto }
+[data-sheet=time] .field label { font-size: 12px; letter-spacing: 0 }
+@media (max-width: 720px) {
+  [data-sheet=time] .grid-2 { grid-template-columns: minmax(0, 1fr) }
+  [data-sheet=time] .gender-rows { grid-template-columns: 1fr }
+  [data-sheet=time] .gender-row { display: grid; grid-template-columns: auto 1fr auto auto; gap: 7px }
+  [data-sheet=time] .pick { grid-row: span 2 }
+  [data-sheet=time] .gender-row input { max-width: 100% }
+  [data-sheet=macro] .actions { gap: 5px }
+  [data-sheet=macro] .btn { font-size: 12px; padding: 7px 8px }
+  [data-sheet=macro] .chart-box.fed { height: 185px }
+}
+
+/* Shared header treatment, retaining each document's own navigation. */
+[data-sheet=policy] .wrap { width: min(1420px, 100% - 2 * var(--gutter)) }
+[data-sheet=policy] .top { gap: clamp(12px, 2vw, 32px) }
+[data-sheet=policy] .logo, [data-sheet=learn] .logo { font: 650 17px var(--sans); letter-spacing: 0 }
+[data-sheet=policy] .logo svg, [data-sheet=learn] .logo svg { width: 26px; height: 26px }
+[data-sheet=policy] nav button, [data-sheet=learn] nav button { font-size: 14px }
+[data-sheet=policy] .hero { border-radius: 16px; background: #113c3b }
+[data-sheet=policy] .scape { filter: hue-rotate(-27deg) }
+[data-sheet=policy] .hero h1 { font-family: var(--sans); letter-spacing: .02em }
+[data-sheet=policy] .topic svg { color: var(--teal) }
+[data-sheet=policy] .bar { background: #66ab9c }
+[data-sheet=policy] .barrow:nth-child(2) .bar { background: var(--teal) }
+[data-sheet=policy] .top .more { border-left-color: #ffffff42 }
+[data-sheet=policy] .panel .hd { gap: 6px; flex-wrap: wrap }
+[data-sheet=learn] { --header: 59px }
+[data-sheet=learn]::before { display: none }
+[data-sheet=learn] header { background: #fff }
+[data-sheet=learn] .series { font: 500 13px var(--sans); color: var(--muted); letter-spacing: .04em }
+[data-sheet=learn] .decision { border-color: var(--line) }
+[data-sheet=learn] .options button:not(:hover, [aria-pressed=true], .selected) { background: #fff; border-color: var(--line) }
+[data-sheet=notes] .content { margin-inline: auto }
+[data-sheet=notes] .kp { box-shadow: var(--shadow) }
+@media (min-width: 761px) {
+  [data-sheet=policy] .top { height: 58px }
+  [data-sheet=policy] .hero { min-height: 225px }
+  [data-sheet=policy] .heroText { padding-block: 24px }
+  [data-sheet=policy] .hero h1 { font-size: clamp(26px, 3vw, 38px) }
+}
+@media (max-width: 760px) {
+  [data-sheet=policy] .top { gap: 0 }
+  [data-sheet=policy] .top .logo { font-size: 15px }
+  [data-sheet=policy] .top .logo svg { display: none }
+}
+@media (min-width: 941px) {
+  [data-sheet=notes] .shell { grid-template-columns: 255px minmax(0, 1fr) }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto }
+  *, *::before, *::after { transition: none !important; animation-duration: .01ms !important }
+}

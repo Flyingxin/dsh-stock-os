@@ -17,7 +17,9 @@ function renderApp(base, embedded) {
     .map(file => '<script>' + read(file).replace(/<\/script/gi, '<\\/script') + '\n</script>')
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>投资账本 · Stock OS</title><style>${read('theme.css')}</style></head>
+    <title>投资账本 · Stock OS</title><style>
+    :root { --landscape: url("data:image/svg+xml,${encodeURIComponent(read('landscape.svg'))}") }
+    ${read('theme.css')}</style></head>
     <body><div id="root">正在打开投资账本…</div>
     <dialog id="prompt"><form method="dialog"><strong>在 Codex 中继续</strong>
     <textarea aria-label="提示词" rows="8"></textarea><p role="status"></p>
